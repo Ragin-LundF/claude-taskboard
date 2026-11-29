@@ -14,6 +14,7 @@ const board = require('./board');
 const a2ui = require('./a2ui');
 const { UsageTracker } = require('./usage');
 const { fetchPlanLimits } = require('./planlimits');
+const { AvatarIndex } = require('./avatars');
 const API_POLL_MS = Number(process.env.TASKBOARD_LIMITS_POLL_MS || 150000);
 
 const UI_FILE = path.join(__dirname, '..', '..', 'ui', 'index.html');
@@ -145,6 +146,11 @@ class BoardNode {
     try { const { changed } = board.apply(this.state, 'cleanup', {}); if (changed) this.scheduleSave(); } catch (e) { log('cleanup failed', e.message); }
     this.updateAnswerMarker();
     this.updateApiPolling();
+    this.avatars = new AvatarIndex();
+    const scanAvatars = () => { try { if (this.avatars.refresh(Object.keys(this.state.projects || {}))) this.broadcast(); } catch (e) { log('avatar scan failed', e.message); } };
+    scanAvatars();
+    this.avatarTimer = setInterval(scanAvatars, 20000);
+    this.avatarTimer.unref();
     if (process.env.TASKBOARD_USAGE !== '0') {
       this.usage = new UsageTracker();
       const tick = () => this.refreshUsage().catch((e) => log('usage scan failed', e.message));
@@ -228,6 +234,7 @@ class BoardNode {
     return { serverVersion: VERSION, rev: this.state.rev, projects: this.state.projects, tasks: Object.values(this.state.tasks), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
       waitSupport: this.state.waitSupport || {},
+      avatars: this.avatars ? this.avatars.view : { global: {}, byProject: {} },
       limitsSources: {
         source: (this.state.limitsConfig && this.state.limitsConfig.source) || 'statusline',
         statusline: ((this.state.limitsBySource || {}).statusline || this.state.limits || {}).updatedAt || null,
@@ -260,8 +267,12 @@ class BoardNode {
   applyLocal(op, args) {
     if (op === 'usage') return this.usageSummary || { hasData: false, pending: true };
     if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids() };
+    const projectsBefore = Object.keys(this.state.projects || {}).length;
     const { result, changed } = board.apply(this.state, op, args);
     if (changed) this.updateAnswerMarker();
+    if (changed && this.avatars && Object.keys(this.state.projects || {}).length !== projectsBefore) {
+      try { this.avatars.refresh(Object.keys(this.state.projects)); } catch {} // a new project may bring its own agents
+    }
     if (op === 'setLimitsSource') { clearInterval(this.apiTimer); this.apiTimer = null; this.updateApiPolling(); }
     if (changed) { this.scheduleSave(); this.broadcast(); }
     return result;
@@ -302,6 +313,14 @@ class BoardNode {
       const html = fs.readFileSync(UI_FILE);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' });
       return res.end(html);
+    }
+    const av = req.method === 'GET' && /^\/api\/avatar\/([0-9a-f]{16})\.svg$/.exec(url.pathname);
+    if (av) {
+      const svg = this.avatars && this.avatars.read(av[1]);
+      if (!svg) { res.writeHead(404); return res.end(); }
+      // shown via <img>, where SVG scripts never run; the CSP blocks them when opened directly too
+      res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" });
+      return res.end(svg);
     }
     if (req.method === 'GET' && url.pathname === '/api/state') return this.json(res, 200, this.publicState());
     if (req.method === 'GET' && url.pathname === '/api/usage') return this.json(res, 200, this.usageSummary || { hasData: false, pending: true });
@@ -348,7 +367,7 @@ class BoardNode {
     if (this.role !== 'leader') return;
     log(`handing the board over to v${byVersion}`);
     try { this.saveNow(); } catch (e) { log('save before handover failed', e.message); }
-    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null;
+    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null; clearInterval(this.avatarTimer);
     for (const c of this.clients) { try { c.end(); } catch { /* ignore */ } }
     this.clients.clear();
     try { this.server.close(); if (this.server.closeAllConnections) this.server.closeAllConnections(); } catch { /* ignore */ }
@@ -360,6 +379,7 @@ class BoardNode {
 
   shutdown() {
     clearInterval(this.watchTimer);
+    clearInterval(this.avatarTimer);
     clearInterval(this.usageTimer);
     clearInterval(this.apiTimer);
     if (this.role === 'leader') {

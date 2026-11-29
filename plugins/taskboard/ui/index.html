@@ -128,7 +128,9 @@
   .card[data-status="done"] .note { color: #9fe3c4; background: rgba(61,220,151,.06); border-color: rgba(61,220,151,.18); }
   .card-foot { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
   .who { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; }
-  .avatar { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #0b0e14; }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #0b0e14; position: relative; flex: none; }
+  .avatar.has-img { background: transparent !important; color: transparent; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
   .working { font-size: 11px; color: var(--doing); display: flex; align-items: center; gap: 5px; }
   .working i { width: 6px; height: 6px; border-radius: 50%; background: var(--doing); animation: pulse 1.4s infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
@@ -410,7 +412,7 @@
   let state = { projects: {}, tasks: [], questions: [] };
   let usage = null;
   const qDrafts = {};
-  const UI_VERSION = '1.9.0';
+  const UI_VERSION = '1.10.0';
   const pending = {}; // question id -> { label, error, args }
   let showHistory = false;
   let confirmQDelete = null;
@@ -440,6 +442,18 @@
   function colorFor(name) {
     let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+  /** Agent avatar SVG (from `avatar:` in the agent definition) for a name, project agents first. */
+  function avatarUrl(name, project) {
+    const av = state.avatars || {};
+    const k = String(name || '').toLowerCase().replace(/[\s_\-]+/g, '');
+    return ((av.byProject || {})[project] || {})[k] || (av.global || {})[k] || null;
+  }
+  function avatarHtml(name, project) {
+    const url = avatarUrl(name, project);
+    // the initials stay underneath: if the image fails to load it removes itself and they show again
+    return url ? `<span class="avatar has-img" style="background:${colorFor(name)}">${esc(initials(name))}<img src="${esc(url)}" alt="" onerror="this.parentNode.classList.remove('has-img');this.remove()"></span>`
+      : `<span class="avatar" style="background:${colorFor(name)}">${esc(initials(name))}</span>`;
   }
   function initials(name) {
     const parts = name.trim().split(/\s+/);
@@ -993,8 +1007,7 @@
       foot += `<div class="progress"><div class="bar"><i style="width:${Math.round((d / kids.length) * 100)}%"></i></div>${d}/${kids.length}</div>`;
     }
     if (t.assignee && !isDone) {
-      const c = colorFor(t.assignee);
-      foot += `<div class="who"><span class="avatar" style="background:${c}">${esc(initials(t.assignee))}</span>${esc(t.assignee)}</div>`;
+      foot += `<div class="who">${avatarHtml(t.assignee, t.project)}${esc(t.assignee)}</div>`;
       if (t.status === 'in_progress') foot += `<span class="working"><i></i>working</span>`;
     } else if (t.assignee && isDone) {
       foot += `<span class="tag">by ${esc(t.assignee)}</span>`;

@@ -103,6 +103,30 @@ Cards marked **auto** are mirrored automatically from an agent's own internal ta
 
 ![All projects view](docs/screenshots/all-projects.png)
 
+### Agent avatars
+
+Cards show a circle with the assignee's initials. If the assignee is one of your
+[subagents](https://docs.claude.com/en/docs/claude-code/sub-agents) and its definition names an SVG,
+the card shows that picture instead:
+
+```markdown
+---
+name: Bob
+description: Reviews pull requests
+avatar: bob.svg
+---
+```
+
+The path can be absolute, start with `~/`, or be relative to the agent file (also looked up in an
+`avatars/` folder next to it). The board reads agent files from `~/.claude/agents`, from
+`<project>/.claude/agents` of every project on the board, and from installed plugins; a
+project's agent wins over a user agent with the same name. Names match case-insensitively, and
+spaces, `-` and `_` are ignored. The board picks up changes within about 20 seconds.
+
+This works entirely inside the board: agents don't send or read anything for it, so it costs
+**no tokens**. Only `.svg` files named in an agent definition are served (by an id, never by path),
+and SVG scripts never run.
+
 ## Questions from agents
 
 Agents push the questions they need answered to the board instead of only asking in the chat:
