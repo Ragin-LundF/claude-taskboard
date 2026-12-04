@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.10.0';
+const VERSION = '1.12.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -22,22 +22,27 @@ const ready = node.start().catch((e) => process.stderr.write(`[taskboard] start 
 const subtaskSchema = {
   type: 'object',
   properties: {
-    title: { type: 'string', description: 'Short imperative title' },
-    description: { type: 'string', description: 'What has to be done / acceptance criteria' },
-    assignee: { type: 'string', description: 'Who works on it, e.g. "Bob"' },
+    title: { type: 'string' },
+    description: { type: 'string' },
+    assignee: { type: 'string' },
     status: { type: 'string', enum: ['todo', 'in_progress', 'blocked', 'done'] },
-    subtasks: { type: 'array', items: { type: 'object' }, description: 'Nested subtasks, same shape' },
+    subtasks: { type: 'array', items: { type: 'object' }, description: 'same shape' },
   },
   required: ['title'],
 };
 
-const projectProp = { type: 'string', description: 'Absolute project path. Omit to use the current project.' };
+const projectProp = { type: 'string', description: 'Absolute path; default: current project' };
+const optionSchema = {
+  type: 'array',
+  description: 'Buttons; type: accept=green, reject=red, neutral=blue',
+  items: { type: 'object', properties: { label: { type: 'string' }, type: { type: 'string', enum: ['accept', 'reject', 'neutral'] }, recommended: { type: 'boolean' }, description: { type: 'string' } }, required: ['label'] },
+};
 
 const TOOLS = [
   {
     name: 'board_open',
-    description: 'Ensure the taskboard is running and return its URL and the current project. Call this first when using the taskboard.',
-    inputSchema: { type: 'object', properties: { launchBrowser: { type: 'boolean', description: 'Open the board in the user\'s default browser' } } },
+    description: 'Start/find the board; returns URL and project.',
+    inputSchema: { type: 'object', properties: { launchBrowser: { type: 'boolean' } } },
     run: async (a) => {
       await ready;
       if (node.role === 'conflict') throw new Error(node.conflict);
@@ -47,86 +52,73 @@ const TOOLS = [
   },
   {
     name: 'board_list',
-    description: 'List tasks on the board for the current project (open tasks by default). Always check this before adding tasks to avoid duplicates.',
+    description: 'List tasks (open by default). Check before adding to avoid duplicates.',
     inputSchema: { type: 'object', properties: { includeFinished: { type: 'boolean' }, allProjects: { type: 'boolean' }, project: projectProp } },
     run: async (a) => formatList(await node.op('list', { ...a, project: a.project || project.path })),
   },
   {
     name: 'board_plan',
-    description: 'Create several tasks at once, optionally nested (subtasks). Use this to put an implementation plan on the board.',
+    description: 'Create several (nested) tasks, e.g. an implementation plan.',
     inputSchema: {
       type: 'object',
-      properties: { tasks: { type: 'array', items: subtaskSchema }, parentId: { type: 'string', description: 'Attach all tasks under this existing task' }, project: projectProp },
+      properties: { tasks: { type: 'array', items: subtaskSchema }, parentId: { type: 'string' }, project: projectProp },
       required: ['tasks'],
     },
-    run: async (a) => formatCreated(await node.op('plan', withProject(a))),
+    run: async (a) => formatCreated(await node.op('plan', agent(withProject(a)))),
   },
   {
     name: 'board_add',
-    description: 'Add a single task to the board.',
+    description: 'Add one task.',
     inputSchema: {
       type: 'object',
       properties: { ...subtaskSchema.properties, parentId: { type: 'string' }, project: projectProp },
       required: ['title'],
     },
-    run: async (a) => { const t = await node.op('add', withProject(a)); return `Created ${t.id}: ${t.title}`; },
+    run: async (a) => { const t = await node.op('add', agent(withProject(a))); return `Created ${t.id}: ${t.title}`; },
   },
   {
     name: 'board_split',
-    description: 'Split a task that is too big into subtasks. The parent card then shows progress and finishes automatically when all subtasks are done.',
+    description: 'Split a task into subtasks; the parent finishes when all are done.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, subtasks: { type: 'array', items: subtaskSchema } }, required: ['id', 'subtasks'] },
-    run: async (a) => formatCreated(await node.op('split', a)),
+    run: async (a) => formatCreated(await node.op('split', agent(a))),
   },
   {
     name: 'board_start',
-    description: 'Move a task to In Progress and set who is working on it.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, assignee: { type: 'string', description: 'Worker name, e.g. "Bob"' }, note: { type: 'string' } }, required: ['id', 'assignee'] },
-    run: async (a) => { const t = await node.op('start', a); return `${t.id} in progress (${t.assignee})`; },
+    description: 'Set a task in progress with its worker.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, assignee: { type: 'string' }, note: { type: 'string' } }, required: ['id', 'assignee'] },
+    run: async (a) => { const t = await node.op('start', agent(a)); return `${t.id} in progress (${t.assignee})`; },
   },
   {
     name: 'board_finish',
-    description: 'Move a task to Finished. Only the user removes finished tasks from the board.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string', description: 'Short result summary' } }, required: ['id'] },
-    run: async (a) => { const t = await node.op('finish', a); return `${t.id} finished`; },
+    description: 'Mark a task finished.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string' } }, required: ['id'] },
+    run: async (a) => { const t = await node.op('finish', agent(a)); return `${t.id} finished`; },
   },
   {
     name: 'board_update',
-    description: 'Change a task: title, description, status (todo | in_progress | blocked | done), assignee or note. Use status "blocked" with a note to flag a blocker.',
+    description: 'Change a task. Blocker: status "blocked" + note.',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' } },
       required: ['id'],
     },
-    run: async (a) => { const t = await node.op('update', a); return `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''})`; },
+    run: async (a) => { const t = await node.op('update', agent(a)); return `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''})`; },
   },
   {
     name: 'board_ask',
-    description: 'Ask the user ONE question on the taskboard; they answer in the browser with Accept / Reject (of your recommendation), an option button, or free text. Use for every decision or missing information you need from the user while the board is in use. Give a recommendation whenever you have one. By default waits for the answer (up to timeoutSeconds); if it times out, the answer is delivered automatically on your next turn, or fetch it with board_answers. For several questions use board_ask_many.',
+    description: 'Ask the user one question on the board (Accept/Reject your recommendation, options, or text). Waits by default; late answers arrive automatically next turn. Several: board_ask_many.',
     inputSchema: {
       type: 'object',
       properties: {
-        question: { type: 'string', description: 'One clear question' },
-        details: { type: 'string', description: 'Context the user needs to answer' },
-        recommendation: { type: 'string', description: 'What you recommend; the user can Accept or Reject it' },
-        externalId: { type: 'string', description: 'Your own id for the question (e.g. from a questions file); asking again with the same id updates instead of duplicating' },
-        options: {
-          type: 'array',
-          description: 'Answer options shown as buttons. Each: label, type (accept = green, reject = red, neutral = blue for anything in between), recommended (highlighted), optional description for complex choices.',
-          items: {
-            type: 'object',
-            properties: {
-              label: { type: 'string', description: 'Short button text' },
-              type: { type: 'string', enum: ['accept', 'reject', 'neutral'] },
-              recommended: { type: 'boolean' },
-              description: { type: 'string', description: 'What this option means / its consequences (shown under the label)' },
-            },
-            required: ['label'],
-          },
-        },
-        taskId: { type: 'string', description: 'Task the question belongs to' },
-        askedBy: { type: 'string', description: 'Who asks, e.g. "Bob"' },
-        wait: { type: 'boolean', description: 'Wait for the answer (default true)' },
-        timeoutSeconds: { type: 'number', description: 'How long to wait, default 300, max 1800' },
+        question: { type: 'string' },
+        details: { type: 'string' },
+        recommendation: { type: 'string' },
+        externalId: { type: 'string', description: 'your id; same id updates' },
+        options: optionSchema,
+        taskId: { type: 'string' },
+        askedBy: { type: 'string' },
+        wait: { type: 'boolean', description: 'default true' },
+        timeoutSeconds: { type: 'number', description: 'default 300, max 1800' },
         project: projectProp,
       },
       required: ['question'],
@@ -157,7 +149,7 @@ const TOOLS = [
   },
   {
     name: 'board_ask_many',
-    description: 'Push several open questions to the taskboard at once, without waiting. Use this for questions collected in a file (e.g. OPEN_QUESTIONS.md / questions.json with id, description, recommendation) or when you have more than one question. Each entry keeps your id: pushing the same id again updates it instead of duplicating, and already answered ones come back with their answer. Answers arrive automatically on your next turn, or call board_answers.',
+    description: 'Push several questions (e.g. from a questions file) without waiting. Same id = update, never duplicate; answered ones return their answer. Answers arrive automatically next turn.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -166,25 +158,12 @@ const TOOLS = [
           items: {
             type: 'object',
             properties: {
-              id: { type: 'string', description: 'Question id from your file/list, e.g. "Q-12" or "OQ-3"' },
-              question: { type: 'string', description: 'The question (or use description)' },
-              description: { type: 'string', description: 'Description / context' },
-              recommendation: { type: 'string', description: 'Your recommendation; the user can Accept or Reject it' },
-              options: {
-                type: 'array',
-                description: 'Answer options shown as buttons. Each: label, type (accept = green, reject = red, neutral = blue for anything in between), recommended (highlighted), optional description for complex choices.',
-                items: {
-                  type: 'object',
-                  properties: {
-                    label: { type: 'string', description: 'Short button text' },
-                    type: { type: 'string', enum: ['accept', 'reject', 'neutral'] },
-                    recommended: { type: 'boolean' },
-                    description: { type: 'string', description: 'What this option means / its consequences (shown under the label)' },
-                  },
-                  required: ['label'],
-                },
-              },
-              taskId: { type: 'string', description: 'Related board task' },
+              id: { type: 'string' },
+              question: { type: 'string' },
+              description: { type: 'string' },
+              recommendation: { type: 'string' },
+              options: optionSchema,
+              taskId: { type: 'string' },
             },
           },
         },
@@ -201,12 +180,12 @@ const TOOLS = [
   },
   {
     name: 'board_ui',
-    description: `Ask the user on the taskboard with A2UI v1.0 messages and the taskboard catalog (catalogId "${a2ui.CATALOG_ID}"). One surface per question: {"version":"1.0","createSurface":{"surfaceId":"<your question id>","catalogId":"…","components":[{"id":"root","component":"<Component>",…}],"metadata":{"taskId":"T-3","askedBy":"Bob"}}}. Components: Decision (question, details, recommendation, options[{label,type:accept|neutral|reject,recommended,description}]), Confirm (question, recommendation), MultiChoice (question, options[{label,description,recommended}]), Checklist (question, items[{label}]), Form (question, fields[{name,label,type:text|textarea|number|select|boolean,options,required}]), Range (question, min, max, step, unit, recommended), DateTime (question, mode:date|time|datetime), Ranking (question, items[]), Info (question, text; no answer). updateComponents changes an open question, deleteSurface withdraws it. Re-sending a surfaceId never duplicates; answered ones return their answer. Answers arrive automatically after your next tool call as a short summary; board_answers with format "a2ui" returns the A2UI action messages.`,
+    description: `Ask with A2UI v1.0 surfaces (catalog "${a2ui.CATALOG_ID}"; components and examples: taskboard skill). surfaceId = your question id; re-sending never duplicates.`,
     inputSchema: {
       type: 'object',
       properties: {
-        messages: { type: 'array', items: { type: 'object' }, description: 'A2UI v1.0 agent-to-renderer messages (createSurface / updateComponents / deleteSurface)' },
-        askedBy: { type: 'string', description: 'Default asker name for all surfaces' },
+        messages: { type: 'array', items: { type: 'object' }, description: 'createSurface / updateComponents / deleteSurface' },
+        askedBy: { type: 'string' },
         project: projectProp,
       },
       required: ['messages'],
@@ -229,14 +208,14 @@ const TOOLS = [
   },
   {
     name: 'board_wait',
-    description: 'Wait for the user\'s answers to your open board questions without using tokens. Call it ONCE when you have pushed questions and have nothing else to do, instead of ending your turn: it returns as soon as an answer arrives (then continue the work) or after the timeout. Never call it in a loop; if it says waiting is not possible or nothing arrived, end your turn — answers then reach you automatically on your next turn.',
-    inputSchema: { type: 'object', properties: { timeoutMinutes: { type: 'number', description: 'Default 25, max 55' }, askedBy: { type: 'string' } } },
+    description: 'Wait (no tokens) for answers to your open questions; returns when one arrives. Call once when nothing else is left, never in a loop. If it returns nothing, end your turn.',
+    inputSchema: { type: 'object', properties: { timeoutMinutes: { type: 'number', description: 'default 25, max 55' }, askedBy: { type: 'string' } } },
     run: async (a, ctx) => boardWait(a, ctx),
   },
   {
     name: 'board_answers',
-    description: 'Fetch answers the user gave on the taskboard that you have not received yet (with your question ids and the decision: ACCEPTED / REJECTED / CHOSE / free text). Pass ids (board ids like "Q-3" or your own ids like "Q148") to get the status and answer of specific questions, even if they were delivered before (e.g. to a previous session). Use includeOpen to see which questions are still waiting.',
-    inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, includeOpen: { type: 'boolean' }, format: { type: 'string', enum: ['text', 'a2ui'], description: 'a2ui returns A2UI v1.0 action messages (JSON lines) instead of short summaries' } } },
+    description: 'Answers not yet received. ids: status/answer of specific questions (board or own ids), also if delivered before. Normally not needed: answers arrive automatically.',
+    inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, includeOpen: { type: 'boolean' }, format: { type: 'string', enum: ['text', 'a2ui'] } } },
     run: async (a) => {
       if (a.format === 'a2ui') {
         const r = await node.op('a2uiActions', { ids: a.ids, project: project.path });
@@ -259,7 +238,7 @@ const TOOLS = [
   },
   {
     name: 'board_usage',
-    description: 'Token usage and API-equivalent cost estimate from Claude Code session logs: today, current 5-hour block, last 7/30 days, for this project and in total.',
+    description: 'Token usage and cost estimate (today, 5h block, 7/30 days).',
     inputSchema: { type: 'object', properties: {} },
     run: async () => {
       const u = await node.op('usage', {});
@@ -371,6 +350,13 @@ async function boardWait(a, ctx) {
     if (activeWait === me) activeWait = null;
     await node.op('waitEnd', { id: me.id }).catch(() => {});
   }
+}
+
+let agentPidCache = null;
+/** The Claude process this MCP server belongs to (lets the board see when a card's agent stops). */
+function agent(a) {
+  if (agentPidCache == null) { try { agentPidCache = require('./lib/sessions').claudePid(process.ppid); } catch { agentPidCache = process.ppid; } }
+  return { ...a, agentPid: agentPidCache };
 }
 
 function withProject(a) {

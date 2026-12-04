@@ -98,7 +98,9 @@ async function main() {
   const event = input.hook_event_name;
   const proj = detectProject(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
 
-  const res = await op('takeAnswers', { pids: ancestorPids(), project: proj.path });
+  const pids = ancestorPids();
+  try { const sessions = require(path.join(__dirname, '..', 'server', 'lib', 'sessions')); sessions.register(input.session_id, sessions.claudePid(), input.cwd); } catch {}
+  const res = await op('takeAnswers', { pids, project: proj.path });
   const answers = (res && res.answers) || [];
   if (answers.length) {
     const text = `The user answered on the taskboard:\n${answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n')}\nIf these questions come from a file, record the decisions there.`;

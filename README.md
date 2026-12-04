@@ -31,14 +31,25 @@ It runs **only while Claude Code runs** (plus a short grace period so you can st
 - **Kanban for agent work**: To Do · In Progress · Blocked · Finished, live in the browser.
 - **Plans with subtasks**: big tasks are split into subtasks; parent cards show progress and
   finish automatically.
-- **Who is working on what**: each card in progress shows its worker (e.g. *Bob*, *Alice*, or a
-  named subagent) and what they are doing.
-- **One board for all projects**: tasks are grouped by git repository, with a project filter.
+- **Who is working on what**: a bar of agents above the board shows who works on which card, who
+  waits for you and whose session has stopped; click an agent to see only their cards.
+- **Card details**: click a card for its formatted description (Markdown with checklists, tables and
+  code), the agent's latest note, subtasks, questions and your decisions, work sessions with tokens,
+  and its history. Edit everything right there.
+- **One board for all projects**: tasks are grouped by git repository, with project tabs.
 - **Questions you answer in the UI**: agents push open questions with a recommendation and
   options; you click **Accept**, **Reject**, an option, or type an answer. The agent gets it
   automatically.
-- **Usage and limits at a glance**: 5-hour and weekly plan limits in the header, plus token usage
+- **Fast to use**: answer questions one by one with the keyboard (1–9, A, R, J/K), jump anywhere with
+  the ⌘K command palette, and get a small celebration when you finish a card.
+- **Usage and limits at a glance**: 5-hour and weekly plan limits as rings in the header, plus token usage
   and API-equivalent cost per day, project and model.
+- **Notifications**: a desktop notification (and an optional sound) when an agent asks, waits for
+  you, blocks a card or stops in the middle of a card.
+- **Tokens per card**: every card shows how many tokens were spent on it; parents include their
+  subtasks.
+- **Light on tokens**: everything the board shows is worked out locally. The agent tools add about
+  1,700 tokens to a session's context, and waiting for answers costs nothing.
 - **Zero setup**: plain Node.js, no dependencies. Works with several Claude Code sessions at once.
 
 ## Install
@@ -85,23 +96,53 @@ then restart your sessions. Newer sessions take the board over from older ones a
 2. Or just ask in your own words, e.g. *"implement the billing export and track it on the
    taskboard"*.
 
-3. Watch the board while agents work. Answer questions when the **Questions** button lights up.
-   When cards are finished, tick them and click **Remove**.
+3. Watch the board while agents work. Answer questions when the **Inbox** shows a number.
+   When cards are finished, tick them and click **Archive**.
 
 ## Working with the board
 
 | Action | How |
 |---|---|
-| Filter by project | Project dropdown in the header (*All projects* shows everything) |
-| Search | Search field: title, description, assignee or id (`T-12`) |
-| Move a card | Drag it to another column |
-| Add a card yourself | **+ Add** in *To Do* (pick a project first) |
-| Remove finished cards | Tick them in *Finished* → **Remove**. They go to the **Archive** and can be restored |
-| Delete a card | Hover → ✕ → click again to confirm |
+| Filter by project | Project tabs in the header (*All projects* shows everything) |
+| See one agent's cards | Click the agent in the bar above the board (click again for all) |
+| Search | Search field (`/`): title, description, assignee or id (`T-12`) |
+| Jump anywhere | ⌘K / Ctrl+K: cards, questions, projects and actions |
+| Open a card | Click it (or Enter when it has focus): details open in the side panel; **Expand** makes it wide |
+| Edit a card | Double-click it, hover → ✎, or **Edit** in its details (title, status, assignee, Markdown description with preview) |
+| Move a card | Drag it to another column, or change the status in its details |
+| Add a card yourself | **+ Add** in *To do*, or `N` (pick a project tab first) |
+| Archive finished cards | Tick them in *Finished* → **Archive**. **Archive** in the header lists them and can restore them |
+| Delete a card | Hover → ✕ → click again to confirm, or **Delete card** while editing |
+| Answer questions | **Inbox** (`I`): all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
+| Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
+| Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
+| Usage and limits | **Usage** (`U`) or the rings in the header |
+
+The side panel can be resized by dragging its left edge. Everything here runs in your browser and
+uses no tokens.
 
 Cards marked **auto** are mirrored automatically from an agent's own internal task list.
 
+**Agent stopped.** A card in progress shows *working* while the Claude session that started it is
+running. If that session has ended, the card shows *agent stopped* instead, so forgotten cards
+don't look busy forever.
+
+**Tokens per card.** Cards show the tokens used while an agent had them in progress (hover for
+the cost estimate). When one session works on several cards at the same time, the tokens are
+split between them. Parent cards add up their subtasks. Counted from the local session logs, like
+the usage panel.
+
+Both work without tokens: a `SessionStart` hook writes a tiny local file linking the Claude process
+to its session (`~/.claude/taskboard/sessions/`, kept three weeks) and prints nothing.
+
+![Card details with a formatted description, checklist, subtasks and work sessions](docs/screenshots/card-details.png)
+
+Agents write descriptions in Markdown: headings, **bold**, lists, `- [ ]` checklists, `code`, code
+blocks, tables and links are formatted. The checklist progress shows on the card and in its details.
+
 ![All projects view](docs/screenshots/all-projects.png)
+
+![Command palette](docs/screenshots/command-palette.png)
 
 ### Agent avatars
 
@@ -133,7 +174,7 @@ Agents push the questions they need answered to the board instead of only asking
 one at a time, or a whole list at once, for example from an `OPEN_QUESTIONS.md` with id,
 description and recommendation.
 
-![Questions panel with typed options and Accept / Reject](docs/screenshots/questions.png)
+![Inbox with a waiting agent, typed options and Accept / Reject](docs/screenshots/questions.png)
 
 - **Recommendation** → answer with **Accept** (green) or **Reject** (red), optionally with a
   comment or an alternative.
@@ -153,13 +194,13 @@ pickup, and the hook checks it with a single file test (~2 ms) before doing anyt
 **Agents that wait for you.** When an agent has pushed its questions and has nothing else to do,
 it calls `board_wait` instead of stopping. The call simply stays open — no model runs and no
 tokens are used — and returns the moment you answer, so the agent continues by itself. The
-questions panel shows *"Alice is waiting for your answer"* and the cards get an *agent waiting*
+inbox shows *"Alice is waiting for your answer"* and the questions get an *agent waiting*
 chip. The wait ends after 25 minutes at the latest (then the agent ends its turn and gets your
 answers with your next message, as before).
 
 Some apps end long tool calls early. The board notices this: if an app cuts a wait short twice in
 a row (within the first 5 minutes), `board_wait` turns itself off for that app and only answers
-"end your turn", so an agent can never loop on it. The panel shows per app whether waiting works
+"end your turn", so an agent can never loop on it. The inbox shows per app whether waiting works
 (*✓ works, longest wait 18 min* or *✕ off — ended waits after ~60s*) with a **Try again** button.
 An agent that has already ended its turn can't be woken up; send it any message to hand the
 answer over.
@@ -219,9 +260,9 @@ questions with a text field and keep the extra fields when saving.
 
 ## Usage and plan limits
 
-The header always shows what is left of your **5-hour** and **weekly** plan limits, also when the
-usage panel is hidden. The bar shows what is used, the thin marker how much of the window's time
-has passed; it turns amber from 75 % and red from 90 %.
+The header always shows what is left of your **5-hour** and **weekly** plan limits as two rings,
+with the time until the reset. A ring turns amber from 75 % used and red from 90 %; hover for the
+details and the pace.
 
 ![Compact plan-limit indicator in the header](docs/screenshots/header-limits.png)
 
@@ -363,6 +404,9 @@ plugins/taskboard/
   server/lib/usage.js                token usage from session logs
   server/lib/planlimits.js           Usage API source for plan limits
   server/lib/a2ui.js                 A2UI v1.0 messages, catalog validation, action messages
+  server/lib/avatars.js              agent avatars from agent definitions
+  server/lib/sessions.js             Claude process ↔ session (agent stopped, tokens per card)
+  server/keeper.js                   keeps the board open for a while after the last session
   catalog/taskboard-catalog-v1.json  the A2UI component catalog (JSON Schema)
   ui/index.html                      the board (single file, no build step)
   skills/taskboard/SKILL.md          how agents use the board

@@ -70,14 +70,38 @@ function createTask(state, a) {
     finishedAt: status === 'done' ? now() : null,
   };
   state.tasks[id] = t;
+  if (a.agentPid || a.session) trackWork(t, who(a));
   return t;
 }
 
-function setStatus(t, status) {
-  if (t.status === status) return;
-  t.status = status;
-  t.finishedAt = status === 'done' ? now() : null;
-  t.updatedAt = now();
+/** Who does the work: the Claude process (and, from hooks, the session id prefix). */
+function who(a) {
+  return { pid: Number(a.agentPid) || null, session: a.session ? String(a.session).slice(0, 80) : null };
+}
+
+/**
+ * Work periods on a card ({ pid, session, from, to }): which agent had it in progress and when.
+ * Used to show "agent stopped" and to count the tokens spent on the card. Only agent ops pass `w`.
+ */
+function trackWork(t, w) {
+  if (!w) return;
+  t.work = Array.isArray(t.work) ? t.work : [];
+  let open = t.work.length && !t.work[t.work.length - 1].to ? t.work[t.work.length - 1] : null;
+  if (t.status === 'in_progress') {
+    if (open && w.pid && open.pid && open.pid !== w.pid) { open.to = now(); open = null; }
+    if (!open) t.work.push({ pid: w.pid, session: w.session, name: t.assignee || null, from: now(), to: null });
+    else { if (!open.pid && w.pid) open.pid = w.pid; if (!open.session && w.session) open.session = w.session; if (!open.name && t.assignee) open.name = t.assignee; }
+    if (t.work.length > 40) t.work.splice(0, t.work.length - 40);
+  } else if (open) open.to = now();
+}
+
+function setStatus(t, status, w) {
+  if (t.status !== status) {
+    t.status = status;
+    t.finishedAt = status === 'done' ? now() : null;
+    t.updatedAt = now();
+  }
+  trackWork(t, w);
 }
 
 function childrenOf(state, id) {
@@ -655,7 +679,7 @@ const ops = {
     if (a.description != null) t.description = str(a.description);
     if (a.assignee !== undefined) t.assignee = str(a.assignee, 80).trim() || null;
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    if (a.status != null) setStatus(t, normStatus(a.status));
+    if (a.status != null) setStatus(t, normStatus(a.status), who(a));
     t.updatedAt = now();
     return brief(t);
   },
@@ -664,7 +688,7 @@ const ops = {
     const t = state.tasks[resolveId(state, a.id)];
     if (a.assignee) t.assignee = str(a.assignee, 80).trim();
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    setStatus(t, 'in_progress');
+    setStatus(t, 'in_progress', who(a));
     t.archived = false;
     return brief(t);
   },
@@ -672,14 +696,14 @@ const ops = {
   finish(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    setStatus(t, 'done');
+    setStatus(t, 'done', who(a));
     return brief(t);
   },
 
   block(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
     t.note = str(a.reason, 1000) || t.note;
-    setStatus(t, 'blocked');
+    setStatus(t, 'blocked', who(a));
     return brief(t);
   },
 
@@ -736,10 +760,10 @@ const ops = {
       const status = normStatus(td.status, 'todo');
       const existing = findExternal(state, key);
       if (existing) {
-        setStatus(existing, status);
+        setStatus(existing, status, who(a));
         if (status === 'in_progress' && !existing.assignee) existing.assignee = a.assignee || null;
       } else {
-        createTask(state, { project: a.project, title: content, status, assignee: status === 'in_progress' ? a.assignee : null, source: 'mirror', externalKey: key });
+        createTask(state, { project: a.project, title: content, status, assignee: status === 'in_progress' ? a.assignee : null, source: 'mirror', externalKey: key, agentPid: a.agentPid, session: a.session });
       }
     }
     // items that disappeared from the todo list and were never finished are dropped
@@ -753,7 +777,7 @@ const ops = {
     const key = `task:${a.session}:${a.extId || a.subject}`;
     const existing = findExternal(state, key);
     if (existing) return brief(existing);
-    return brief(createTask(state, { project: a.project, projectName: a.projectName, title: a.subject, description: a.description, source: 'mirror', externalKey: key }));
+    return brief(createTask(state, { project: a.project, projectName: a.projectName, title: a.subject, description: a.description, source: 'mirror', externalKey: key, agentPid: a.agentPid, session: a.session }));
   },
 
   mirrorTaskUpdate(state, a) {
@@ -767,7 +791,7 @@ const ops = {
     if (a.status) {
       const s = normStatus(a.status, t.status);
       if (s === 'in_progress' && !t.assignee) t.assignee = a.assignee || null;
-      setStatus(t, s);
+      setStatus(t, s, who(a));
     }
     t.updatedAt = now();
     return brief(t);

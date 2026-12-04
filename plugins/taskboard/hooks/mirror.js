@@ -39,7 +39,10 @@ async function main() {
   const session = String(input.session_id || 'session').slice(0, 8);
   const proj = detectProject(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
   const assignee = process.env.TASKBOARD_AGENT_NAME || `Claude ${session.slice(0, 4)}`;
-  const base = { project: proj.path, projectName: proj.name, session, assignee };
+  const { claudePid, register } = require(path.join(__dirname, '..', 'server', 'lib', 'sessions'));
+  const agentPid = claudePid();
+  register(input.session_id, agentPid, input.cwd);
+  const base = { project: proj.path, projectName: proj.name, session, assignee, agentPid };
 
   let op = null;
   let args = null;

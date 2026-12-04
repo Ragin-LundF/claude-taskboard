@@ -15,6 +15,7 @@ const a2ui = require('./a2ui');
 const { UsageTracker } = require('./usage');
 const { fetchPlanLimits } = require('./planlimits');
 const { AvatarIndex } = require('./avatars');
+const sessions = require('./sessions');
 const API_POLL_MS = Number(process.env.TASKBOARD_LIMITS_POLL_MS || 150000);
 
 const UI_FILE = path.join(__dirname, '..', '..', 'ui', 'index.html');
@@ -147,9 +148,15 @@ class BoardNode {
     this.updateAnswerMarker();
     this.updateApiPolling();
     this.avatars = new AvatarIndex();
-    const scanAvatars = () => { try { if (this.avatars.refresh(Object.keys(this.state.projects || {}))) this.broadcast(); } catch (e) { log('avatar scan failed', e.message); } };
-    scanAvatars();
-    this.avatarTimer = setInterval(scanAvatars, 20000);
+    this.derived = { alive: {}, usage: {} };
+    this.derivedSig = '';
+    const scanLocal = () => {
+      let changed = false;
+      try { changed = this.avatars.refresh(Object.keys(this.state.projects || {})); } catch (e) { log('avatar scan failed', e.message); }
+      if (this.refreshDerived() || changed) this.broadcast();
+    };
+    scanLocal();
+    this.avatarTimer = setInterval(scanLocal, 15000);
     this.avatarTimer.unref();
     if (process.env.TASKBOARD_USAGE !== '0') {
       this.usage = new UsageTracker();
@@ -191,6 +198,7 @@ class BoardNode {
   async refreshUsage() {
     await this.usage.scan();
     this.usageSummary = this.usage.summary();
+    if (this.refreshDerived()) this.broadcast();
     const payload = `event: usage\ndata: ${JSON.stringify(this.usageSummary)}\n\n`;
     for (const res of this.clients) res.write(payload);
   }
@@ -230,8 +238,64 @@ class BoardNode {
     for (const res of this.clients) res.write(payload);
   }
 
+  /**
+   * Per card: is the agent that has it in progress still running, and how many tokens were spent
+   * on it (usage entries of its agent's session during its work periods; split evenly when one
+   * session works on several cards at once). Local files only.
+   */
+  refreshDerived() {
+    const map = sessions.readAll();
+    const alive = {};
+    const idx = new Map(); // session-id prefix → [{ id, from, to }]
+    for (const t of Object.values(this.state.tasks)) {
+      const work = Array.isArray(t.work) ? t.work : [];
+      const open = work.length && !work[work.length - 1].to ? work[work.length - 1] : null;
+      if (t.status === 'in_progress' && open && open.pid) alive[t.id] = sessions.alive(open.pid);
+      for (const iv of work) {
+        const keys = new Set();
+        if (iv.session) keys.add(iv.session.slice(0, 8));
+        if (iv.pid) for (const sid of map.byPid.get(iv.pid) || []) keys.add(sid.slice(0, 8));
+        const from = Date.parse(iv.from); const to = iv.to ? Date.parse(iv.to) : Infinity;
+        for (const k of keys) { if (!idx.has(k)) idx.set(k, []); idx.get(k).push({ id: t.id, from, to, n: work.indexOf(iv) }); }
+      }
+    }
+    const usage = {};
+    if (this.usage && idx.size) {
+      for (const e of this.usage.entries) {
+        const list = idx.get(String(e.session).slice(0, 8));
+        if (!list) continue;
+        const hits = list.filter((iv) => e.t >= iv.from && e.t <= iv.to);
+        const ids = [...new Set(hits.map((iv) => iv.id))];
+        for (const id of ids) {
+          const u = usage[id] = usage[id] || { tokens: 0, cost: 0 };
+          u.tokens += e.tokens / ids.length; u.cost += (e.cost || 0) / ids.length;
+          const iv = hits.find((h) => h.id === id);
+          u.periods = u.periods || {}; u.periods[iv.n] = (u.periods[iv.n] || 0) + e.tokens / ids.length;
+        }
+      }
+      // parents also show what their subtasks used
+      for (const [id, u] of Object.entries({ ...usage })) {
+        let p = this.state.tasks[id] && this.state.tasks[id].parentId; let guard = 0;
+        while (p && this.state.tasks[p] && guard++ < 20) {
+          const pu = usage[p] = usage[p] || { tokens: 0, cost: 0, own: false };
+          pu.subTokens = (pu.subTokens || 0) + u.tokens; pu.subCost = (pu.subCost || 0) + u.cost;
+          p = this.state.tasks[p].parentId;
+        }
+      }
+      for (const u of Object.values(usage)) { if (u.periods) for (const k of Object.keys(u.periods)) u.periods[k] = Math.round(u.periods[k]); u.tokens = Math.round(u.tokens); u.cost = Math.round(u.cost * 10000) / 10000; if (u.subTokens) { u.subTokens = Math.round(u.subTokens); u.subCost = Math.round(u.subCost * 10000) / 10000; } }
+    }
+    const sig = JSON.stringify([alive, usage]);
+    if (sig === this.derivedSig) return false;
+    this.derivedSig = sig;
+    this.derived = { alive, usage };
+    return true;
+  }
+
   publicState() {
-    return { serverVersion: VERSION, rev: this.state.rev, projects: this.state.projects, tasks: Object.values(this.state.tasks), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
+    const d = this.derived || { alive: {}, usage: {} };
+    return { serverVersion: VERSION, rev: this.state.rev, projects: this.state.projects,
+      tasks: Object.values(this.state.tasks).map(({ work, ...t }) => ({ ...t, agentAlive: d.alive[t.id] ?? null, usage: d.usage[t.id] || null,
+        work: Array.isArray(work) ? work.map((w, i) => ({ name: w.name || null, from: w.from, to: w.to, tokens: ((d.usage[t.id] || {}).periods || {})[i] || 0 })) : [] })), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
       waitSupport: this.state.waitSupport || {},
       avatars: this.avatars ? this.avatars.view : { global: {}, byProject: {} },
@@ -274,7 +338,7 @@ class BoardNode {
       try { this.avatars.refresh(Object.keys(this.state.projects)); } catch {} // a new project may bring its own agents
     }
     if (op === 'setLimitsSource') { clearInterval(this.apiTimer); this.apiTimer = null; this.updateApiPolling(); }
-    if (changed) { this.scheduleSave(); this.broadcast(); }
+    if (changed) { this.scheduleSave(); if (this.derived) { try { this.refreshDerived(); } catch {} } this.broadcast(); }
     return result;
   }
 

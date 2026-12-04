@@ -20,7 +20,9 @@ by project (the git root of the session).
 3. **Plan** — analyse the request (and the codebase if needed), then create the cards with one
    `board_plan` call. Good cards:
    - an imperative title of a few words ("Add JWT validation filter")
-   - a description of 1–3 sentences: scope, files or modules touched, acceptance criteria
+   - a short Markdown description (the board formats it): one or two sentences of scope and files
+     touched, then the acceptance criteria as a checklist (`- [ ] …`). Keep it brief; write it once
+     when planning and don't update the checklist later
    - one deliverable each, finishable in one focused sitting
 4. **Split** what is too big — touches several modules or layers, has multiple deliverables, or
    would take more than about an hour. Use nested `subtasks` in `board_plan`, or `board_split` for an
