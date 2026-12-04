@@ -28,7 +28,7 @@ It runs **only while Claude Code runs** (plus a short grace period so you can st
 
 ## Features
 
-- **Kanban for agent work**: To Do · In Progress · Blocked · Finished, live in the browser.
+- **Kanban for agent work**: To do · In progress · Review · Blocked · Finished, live in the browser.
 - **Plans with subtasks**: big tasks are split into subtasks; parent cards show progress and
   finish automatically.
 - **Who is working on what**: a bar of agents above the board shows who works on which card, who
@@ -123,6 +123,15 @@ uses no tokens.
 
 Cards marked **auto** are mirrored automatically from an agent's own internal task list.
 
+**Review and rework.** When a review follows, agents move a card to **Review** once it is
+implemented. The reviewer finishes it, or sends it back to In progress with the findings as its
+note. A card that comes back from Review or Finished gets a **Rework** badge (with the number of
+rounds), its details show what has to be fixed, and the timeline records each round. So a card
+never looks finished while fixes are still going on. You can be notified when a card is ready for
+review.
+
+![A card back in review after rework, with the Rework badge and the review findings](docs/screenshots/review-rework.png)
+
 **Agent stopped.** A card in progress shows *working* while the Claude session that started it is
 running. If that session has ended, the card shows *agent stopped* instead, so forgotten cards
 don't look busy forever.
@@ -139,6 +148,11 @@ to its session (`~/.claude/taskboard/sessions/`, kept three weeks) and prints no
 
 Agents write descriptions in Markdown: headings, **bold**, lists, `- [ ]` checklists, `code`, code
 blocks, tables and links are formatted. The checklist progress shows on the card and in its details.
+
+Checklists stay up to date without costing tokens: when an agent finishes a card, all its items
+are ticked, except the ones the agent names as not met (`unchecked`). While working, an agent can
+tick an item with `board_update` and `check: [1]` (a few tokens, no need to resend the description).
+You can tick or untick items yourself by clicking them in the card details.
 
 ![All projects view](docs/screenshots/all-projects.png)
 

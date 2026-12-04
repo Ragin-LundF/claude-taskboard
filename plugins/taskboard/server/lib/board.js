@@ -4,11 +4,12 @@
  * operations; followers, hooks and the web UI send them to the leader via HTTP.
  */
 
-const STATUSES = ['todo', 'in_progress', 'blocked', 'done'];
+const STATUSES = ['todo', 'in_progress', 'review', 'blocked', 'done'];
 const a2ui = require('./a2ui');
 const STATUS_ALIASES = {
   todo: 'todo', pending: 'todo', open: 'todo', backlog: 'todo', 'to do': 'todo',
   in_progress: 'in_progress', 'in-progress': 'in_progress', inprogress: 'in_progress', doing: 'in_progress', wip: 'in_progress', started: 'in_progress',
+  review: 'review', in_review: 'review', 'in-review': 'review', 'in review': 'review', reviewing: 'review', 'ready for review': 'review',
   blocked: 'blocked', waiting: 'blocked',
   done: 'done', finished: 'done', completed: 'done', complete: 'done',
 };
@@ -74,6 +75,44 @@ function createTask(state, a) {
   return t;
 }
 
+// ---- Markdown checklists in descriptions ("- [ ] item"), numbered from 1 in order
+const CHECK_RE = /^(\s*[-*+]\s+\[)( |x|X)(\]\s+)(.*)$/;
+function checklistItems(desc) {
+  const out = [];
+  String(desc || '').split('\n').forEach((line, i) => { const m = CHECK_RE.exec(line); if (m) out.push({ line: i, done: m[2] !== ' ', text: m[4].trim() }); });
+  return out;
+}
+/** Which items a list of numbers (1-based) or texts (case-insensitive substring) points at. */
+function matchItems(items, refs) {
+  const hit = new Set();
+  for (const r of Array.isArray(refs) ? refs : refs == null ? [] : [refs]) {
+    const n = Number(r);
+    if (Number.isInteger(n) && n >= 1 && n <= items.length && String(r).trim() === String(n)) { hit.add(n - 1); continue; }
+    const t = String(r).toLowerCase().trim();
+    if (!t) continue;
+    const i = items.findIndex((it) => it.text.toLowerCase() === t);
+    const j = i >= 0 ? i : items.findIndex((it) => it.text.toLowerCase().includes(t));
+    if (j >= 0) hit.add(j);
+  }
+  return hit;
+}
+/** Returns the description with the given item indexes set to done / not done. */
+function setChecks(desc, idx, done) {
+  const lines = String(desc || '').split('\n');
+  const items = checklistItems(desc);
+  for (const k of idx) { const it = items[k]; if (!it) continue; lines[it.line] = lines[it.line].replace(CHECK_RE, (m0, a1, a2, a3, a4) => `${a1}${done ? 'x' : ' '}${a3}${a4}`); }
+  return lines.join('\n');
+}
+/** On finish, every checklist item counts as done except the ones the agent names as not met. */
+function tickOnFinish(t, unchecked) {
+  const items = checklistItems(t.description);
+  if (!items.length) return;
+  const keepOpen = matchItems(items, unchecked);
+  const all = new Set(items.map((_, i) => i));
+  for (const k of keepOpen) all.delete(k);
+  t.description = setChecks(setChecks(t.description, all, true), keepOpen, false);
+}
+
 /** Who does the work: the Claude process (and, from hooks, the session id prefix). */
 function who(a) {
   return { pid: Number(a.agentPid) || null, session: a.session ? String(a.session).slice(0, 80) : null };
@@ -95,8 +134,16 @@ function trackWork(t, w) {
   } else if (open) open.to = now();
 }
 
-function setStatus(t, status, w) {
+function setStatus(t, status, w, unchecked) {
   if (t.status !== status) {
+    // back from Finished or Review means rework: count it and keep the reason (the card's note)
+    if ((t.status === 'done' || t.status === 'review') && (status === 'in_progress' || status === 'todo' || status === 'blocked')) {
+      t.reworks = Array.isArray(t.reworks) ? t.reworks : [];
+      t.reworks.push({ at: now(), from: t.status, by: (w && w.pid) || (w && w.session) ? t.assignee || null : null, reason: t.note || null });
+      if (t.reworks.length > 20) t.reworks.splice(0, t.reworks.length - 20);
+    }
+    // an agent finishing a card meets its acceptance criteria (except the ones it names)
+    if (status === 'done' && w && (w.pid || w.session)) tickOnFinish(t, unchecked);
     t.status = status;
     t.finishedAt = status === 'done' ? now() : null;
     t.updatedAt = now();
@@ -117,8 +164,8 @@ function rollup(state) {
     const kids = childrenOf(state, pid);
     if (!kids.length) continue;
     const allDone = kids.every((k) => k.status === 'done');
-    const anyMoving = kids.some((k) => k.status === 'in_progress' || k.status === 'done');
-    if (allDone) setStatus(p, 'done');
+    const anyMoving = kids.some((k) => k.status === 'in_progress' || k.status === 'review' || k.status === 'done');
+    if (allDone) { if (p.status !== 'done') tickOnFinish(p, null); setStatus(p, 'done'); }
     else if (p.status === 'done' || (p.status === 'todo' && anyMoving)) setStatus(p, 'in_progress');
   }
 }
@@ -567,7 +614,24 @@ const ops = {
     return qBrief(state.questions[resolveQid(state, a.id)]);
   },
 
-  cleanup() { return { __noChange: true }; },
+  /** One-time fixes when a board starts: cards finished before 1.13 get their checklist ticked. */
+  cleanup(state) {
+    if (state.checklistTicked) return { __noChange: true };
+    state.checklistTicked = true;
+    for (const t of Object.values(state.tasks)) if (t.status === 'done' && checklistItems(t.description).some((x) => !x.done)) tickOnFinish(t, null);
+    return { ok: true };
+  },
+
+  /** Tick or untick one checklist item by hand (from the board). */
+  toggleCheck(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    const items = checklistItems(t.description);
+    const i = Number(a.index);
+    if (!items[i]) throw new Error('No such checklist item');
+    t.description = setChecks(t.description, [i], a.done != null ? !!a.done : !items[i].done);
+    t.updatedAt = now();
+    return brief(t);
+  },
 
   // ---- board_wait: agents waiting for answers without using tokens ----
 
@@ -679,9 +743,15 @@ const ops = {
     if (a.description != null) t.description = str(a.description);
     if (a.assignee !== undefined) t.assignee = str(a.assignee, 80).trim() || null;
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    if (a.status != null) setStatus(t, normStatus(a.status), who(a));
+    if (a.check != null || a.uncheck != null) {
+      const items = checklistItems(t.description);
+      if (a.check != null) t.description = setChecks(t.description, matchItems(items, a.check), true);
+      if (a.uncheck != null) t.description = setChecks(t.description, matchItems(items, a.uncheck), false);
+    }
+    if (a.status != null) setStatus(t, normStatus(a.status), who(a), a.unchecked);
     t.updatedAt = now();
-    return brief(t);
+    const ck = checklistItems(t.description);
+    return { ...brief(t), checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   start(state, a) {
@@ -696,8 +766,9 @@ const ops = {
   finish(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    setStatus(t, 'done', who(a));
-    return brief(t);
+    setStatus(t, 'done', who(a), a.unchecked);
+    const ck = checklistItems(t.description);
+    return { ...brief(t), checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   block(state, a) {
@@ -740,7 +811,7 @@ const ops = {
       project: a.allProjects ? null : (state.projects[a.project] || {}).name || a.project,
       tasks: tasks.map((t) => ({
         id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId,
-        description: t.description || undefined, note: t.note || undefined,
+        description: t.description || undefined, note: t.note || undefined, reworks: t.reworks && t.reworks.length ? t.reworks.length : undefined,
         project: a.allProjects ? (state.projects[t.project] || {}).name : undefined,
       })),
     };

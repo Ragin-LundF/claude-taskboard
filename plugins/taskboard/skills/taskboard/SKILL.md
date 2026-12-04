@@ -21,8 +21,10 @@ by project (the git root of the session).
    `board_plan` call. Good cards:
    - an imperative title of a few words ("Add JWT validation filter")
    - a short Markdown description (the board formats it): one or two sentences of scope and files
-     touched, then the acceptance criteria as a checklist (`- [ ] …`). Keep it brief; write it once
-     when planning and don't update the checklist later
+     touched, then the acceptance criteria as a checklist (`- [ ] …`). Keep it brief and write it
+     once; never resend the description just to tick a box. `board_finish` ticks all items: pass
+     `unchecked: [2]` (number or text) for criteria you could not meet. While working, tick an item
+     that is clearly done with `board_update` `check: [1]` — only when it matters, not after every step
    - one deliverable each, finishable in one focused sitting
 4. **Split** what is too big — touches several modules or layers, has multiple deliverables, or
    would take more than about an hour. Use nested `subtasks` in `board_plan`, or `board_split` for an
@@ -34,12 +36,20 @@ by project (the git root of the session).
    - subagents: give each one a short human name ("Bob", "Alice", "Mia") and use it as assignee.
      Pass the card id in the subagent prompt and tell it to call `board_start` / `board_finish`
      for that id itself (subagents can use the same tools).
-6. **Finish** — `board_finish` as soon as a card is really done (code written and verified), with a
-   one-line `note` on the result. Keep the board honest: one card in progress per worker.
-7. **Blocked** — `board_update` with `status: "blocked"` and a `note` naming what is missing.
-8. **Scope changes** — add new cards with `board_add` (use `parentId` to attach them), rewrite
+6. **Review** — if a review follows (a review agent, the user, a second pass), move the card to
+   Review when it is implemented: `board_update` `status: "review"`. Whoever reviews:
+   - no findings → `board_finish`
+   - findings → `board_update` `status: "in_progress"` with a short `note` listing the findings, and
+     tell the fixing agent the card id (it claims it with `board_start`). Then Review again.
+   - a finished card turns out to need fixes → reopen it the same way. Never leave a card in
+     Finished or Review while fixes are going on; the board marks reopened cards as rework.
+7. **Finish** — `board_finish` as soon as a card is really done (code written, verified and, if
+   there is a review, accepted), with a one-line `note` on the result. Keep the board honest: one
+   card in progress per worker.
+8. **Blocked** — `board_update` with `status: "blocked"` and a `note` naming what is missing.
+9. **Scope changes** — add new cards with `board_add` (use `parentId` to attach them), rewrite
    cards with `board_update`. Delete nothing.
-9. **Questions go on the board, not only in the chat.** While the board is in use, every question
+10. **Questions go on the board, not only in the chat.** While the board is in use, every question
    for the user goes to the board so they can answer in the browser:
    - one question → `board_ask` (waits for the answer by default)
    - several questions, or questions collected in a file (OPEN_QUESTIONS.md, questions.json,
@@ -72,7 +82,7 @@ by project (the git root of the session).
      your turn: answers reach you automatically on your next turn.
    - subagents can ask too; tell them to pass their own name as `askedBy`.
    Hooks remind you when you write a questions file or end a turn with questions in the chat.
-10. **Other answer types (A2UI)** — when a question needs more than one choice or free text, use
+11. **Other answer types (A2UI)** — when a question needs more than one choice or free text, use
     `board_ui` with A2UI v1.0 messages and the taskboard catalog
     (`catalogId: "https://github.com/Ragin-LundF/claude-taskboard/catalog/v1"`). One surface per
     question, `surfaceId` = your question id, exactly one component with `"id": "root"`:
@@ -99,7 +109,7 @@ by project (the git root of the session).
     `VALUE: 25 min`, `DATE: …`, `ORDER: 1. … 2. …`, `ACKNOWLEDGED`). Use `board_answers` with
     `format: "a2ui"` only if you need the raw A2UI action messages.
 
-11. **Usage** — `board_usage` reports token usage and API-equivalent cost (today, current 5-hour
+12. **Usage** — `board_usage` reports token usage and API-equivalent cost (today, current 5-hour
     block, 7/30 days). Use it when the user asks about usage or cost.
 
 ## Rules

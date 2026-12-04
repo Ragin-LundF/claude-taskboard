@@ -10,7 +10,7 @@
    Graphite ground, steel panels, white ink; status blue / amber / red / green, blue for actions.
    Fonts come from the system only, so the board never loads anything from the internet. */
 :root{color-scheme:dark;--bg:#14171b;--panel:#1a1e24;--raise:#21262e;--hi:#2a303a;--line:#2d343e;--line2:#3d4652;--ink:#eef1f5;--mut:#a3adba;--fnt:#78828f;
-  --todo:#6ea8ff;--doing:#f2b544;--block:#ff6b6b;--done:#43d39e;--act:#4c8dff;--rec:#f7cf4a;--side:440px;
+  --todo:#6ea8ff;--doing:#f2b544;--rev:#b48cff;--block:#ff6b6b;--done:#43d39e;--act:#4c8dff;--rec:#f7cf4a;--side:440px;
   --ff:Inter,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--fd:"Inter Tight",Inter,"Segoe UI",system-ui,-apple-system,sans-serif;--fm:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -128,9 +128,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);min-height:0}
 .main.noside{grid-template-columns:minmax(0,1fr) 0}
-.board{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:14px;padding:16px 18px;overflow:auto;align-items:start;min-height:0}
+.board{display:grid;grid-template-columns:repeat(5,minmax(215px,1fr));gap:14px;padding:16px 18px;overflow:auto;align-items:start;min-height:0}
 .col{--c:var(--todo);background:color-mix(in srgb,var(--c) 4%,var(--panel));border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;max-height:100%;min-height:160px}
-.col[data-status=in_progress]{--c:var(--doing)}.col[data-status=blocked]{--c:var(--block)}.col[data-status=done]{--c:var(--done)}
+.col[data-status=in_progress]{--c:var(--doing)}.col[data-status=review]{--c:var(--rev)}.col[data-status=blocked]{--c:var(--block)}.col[data-status=done]{--c:var(--done)}
 .col.drop{border-color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--panel))}
 .colh{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 14px;min-height:50px}
 .colh h2{font-size:14.5px;margin:0;font-weight:700}
@@ -169,9 +169,13 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 .live::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite}
 .live.stop{color:var(--block)}
 .live.stop::before{animation:none}
+.live.rev{color:var(--rev)}
+.live.rev::before{animation:none}
+.rework{font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;white-space:nowrap;color:#ffd7a8;background:color-mix(in srgb,var(--doing) 16%,transparent);border:0}
+.st.reviewing{color:var(--rev);background:color-mix(in srgb,var(--rev) 16%,transparent)}
 .confetti{position:fixed;width:7px;height:7px;border-radius:2px;pointer-events:none;z-index:90;animation:pop .9s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes pop{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
-@media (max-width:820px){.main,.main.noside{grid-template-columns:minmax(0,1fr)}.board{grid-template-columns:repeat(4,min(86vw,330px));scroll-snap-type:x mandatory;padding:12px 14px}.col{scroll-snap-align:start}}
+@media (max-width:820px){.main,.main.noside{grid-template-columns:minmax(0,1fr)}.board{grid-template-columns:repeat(5,min(86vw,330px));scroll-snap-type:x mandatory;padding:12px 14px}.col{scroll-snap-align:start}}
 </style>
 <div class="main" id="main">
   <section class="board" id="board" aria-label="Board"></section>
@@ -278,6 +282,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 .md li{margin:2px 0}
 .md li.task{list-style:none;margin-left:-20px;display:flex;gap:8px;align-items:baseline}
 .md li.task input{width:16px;height:16px;flex:none;margin:0;accent-color:var(--done);transform:translateY(3px)}
+.md li.task input:not(:disabled){cursor:pointer}
 .md li.task.done span{color:var(--fnt);text-decoration:line-through}
 .md code{font:13px/1.4 var(--fm);background:var(--hi);border-radius:5px;padding:1px 5px}
 .md pre{background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;margin:0 0 10px}
@@ -386,6 +391,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   <b>Notify me when…</b>
   <label><input type="checkbox" data-nf="question"> an agent asks a question</label>
   <label><input type="checkbox" data-nf="waiting"> an agent waits for my answer</label>
+  <label><input type="checkbox" data-nf="review"> a card is ready for review</label>
   <label><input type="checkbox" data-nf="blocked"> a card gets blocked</label>
   <label><input type="checkbox" data-nf="stopped"> an agent stops with a card in progress</label>
   <label><input type="checkbox" data-nf="sound"> play a sound</label>
@@ -400,10 +406,11 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.12.0';
+  const UI_VERSION = '1.14.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
+    { status: 'review', label: 'Review', c: '--rev' },
     { status: 'blocked', label: 'Blocked', c: '--block' },
     { status: 'done', label: 'Finished', c: '--done' },
   ];
@@ -482,7 +489,8 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   function alertError(err) { console.error(err); toast(err.message || String(err), 'err', 7000); }
 
   /** Small, safe Markdown: text is escaped first, then formatted (headings, lists, task lists, code, tables, quotes, links). */
-  function md(src) {
+  function md(src, opts = {}) {
+    let ck = 0; // checklist items in order, numbered like the server does (bullet lists only)
     const inline = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     const lines = String(src || '').replace(/\r/g, '').split('\n'); const out = []; let i = 0;
@@ -503,7 +511,12 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       if (listRe.test(l)) {
         const ol = /^\s*\d/.test(l); const items = [];
         while (i < lines.length && listRe.test(lines[i])) items.push(lines[i++].replace(listRe, ''));
-        out.push(`<${ol ? 'ol' : 'ul'}>${items.map((it) => { const t = /^\[( |x|X)\]\s+(.*)/.exec(it); return t ? `<li class="task${t[1] !== ' ' ? ' done' : ''}"><input type="checkbox" disabled ${t[1] !== ' ' ? 'checked' : ''}><span>${inline(t[2])}</span></li>` : `<li>${inline(it)}</li>`; }).join('')}</${ol ? 'ol' : 'ul'}>`);
+        out.push(`<${ol ? 'ol' : 'ul'}>${items.map((it) => {
+          const t = /^\[( |x|X)\]\s+(.*)/.exec(it); if (!t) return `<li>${inline(it)}</li>`;
+          const on = t[1] !== ' '; const n = ol ? -1 : ck++;
+          const box = opts.task && n >= 0 ? `<input type="checkbox" data-ck="${n}" data-task="${esc(opts.task)}" ${on ? 'checked' : ''} title="${on ? 'Mark as not done' : 'Mark as done'}">` : `<input type="checkbox" disabled ${on ? 'checked' : ''}>`;
+          return `<li class="task${on ? ' done' : ''}">${box}<span>${inline(t[2])}</span></li>`;
+        }).join('')}</${ol ? 'ol' : 'ul'}>`);
         continue;
       }
       if (!l.trim()) { i++; continue; }
@@ -533,13 +546,14 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   const tokTotal = (t) => (t.usage ? (t.usage.tokens || 0) + (t.usage.subTokens || 0) : 0);
   const costTotal = (t) => (t.usage ? (t.usage.cost || 0) + (t.usage.subCost || 0) : 0);
 
-  /** The crew: agents with a card in progress or blocked, agents waiting for an answer, and agents with open questions. */
+  const CREW_ORDER = ['waiting', 'working', 'asking', 'reviewing', 'blocked', 'stopped', 'idle'];
+  /** The crew: agents with a card in progress, in review or blocked, agents waiting for an answer, and agents with open questions. */
   function crewList() {
     const by = {};
     const add = (name) => (by[name] = by[name] || { name, cards: [], waiting: false, asking: 0, tokens: 0 });
     for (const t of state.tasks) {
       if (t.archived || !inProject(t.project) || !t.assignee) continue;
-      if (t.status === 'in_progress' || t.status === 'blocked') add(t.assignee).cards.push(t);
+      if (t.status === 'in_progress' || t.status === 'blocked' || t.status === 'review') add(t.assignee).cards.push(t);
       if (by[t.assignee]) by[t.assignee].tokens += t.usage ? t.usage.tokens || 0 : 0;
     }
     for (const w of state.waiters || []) if (inProject(w.project)) add(w.askedBy || 'An agent').waiting = true;
@@ -547,11 +561,12 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
     return Object.values(by).map((a) => {
       const prog = a.cards.filter((t) => t.status === 'in_progress');
       const alive = prog.filter((t) => t.agentAlive !== false);
-      const st = a.waiting ? 'waiting' : alive.length ? 'working' : prog.length ? 'stopped' : a.cards.length ? 'blocked' : a.asking ? 'asking' : 'idle';
-      const cur = alive[0] || prog[0] || a.cards[0] || null;
+      const inRev = a.cards.filter((t) => t.status === 'review');
+      const st = a.waiting ? 'waiting' : alive.length ? 'working' : prog.length ? 'stopped' : inRev.length ? 'reviewing' : a.cards.length ? 'blocked' : a.asking ? 'asking' : 'idle';
+      const cur = alive[0] || prog[0] || inRev[0] || a.cards[0] || null;
       const project = cur ? cur.project : S.project;
       return { ...a, st, cur, project };
-    }).sort((x, y) => ['waiting', 'working', 'asking', 'blocked', 'stopped', 'idle'].indexOf(x.st) - ['waiting', 'working', 'asking', 'blocked', 'stopped', 'idle'].indexOf(y.st) || x.name.localeCompare(y.name));
+    }).sort((x, y) => CREW_ORDER.indexOf(x.st) - CREW_ORDER.indexOf(y.st) || x.name.localeCompare(y.name));
   }
 
   // ---------------------------------------------------------------- limits
@@ -636,7 +651,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   function renderCrew() {
     const list = crewList();
     if (!list.length && !S.agent) { $('#crew').innerHTML = ''; return; }
-    const LBL = { working: 'working', waiting: 'waiting for you', stopped: 'stopped', blocked: 'blocked', asking: 'has questions', idle: 'idle' };
+    const LBL = { working: 'working', waiting: 'waiting for you', stopped: 'stopped', reviewing: 'in review', blocked: 'blocked', asking: 'has questions', idle: 'idle' };
     $('#crew').innerHTML = `<span class="crew-lbl">Agents</span>` + list.map((a) => {
       const kids = a.cur ? kidsOf(a.cur.id) : [];
       const pr = kids.length ? kids.filter((k) => k.status === 'done').length / kids.length : null;
@@ -659,14 +674,15 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       <div class="top">${isDone ? `<input type="checkbox" class="chk" data-check="${esc(t.id)}" ${checked.has(t.id) ? 'checked' : ''} title="Select for the archive">` : ''}<span class="id">${esc(t.id)}</span>
         ${S.project === '__all' && state.projects[t.project] ? `<span class="chip" title="${esc(t.project)}">${esc(state.projects[t.project].name)}</span>` : ''}
         ${t.source === 'mirror' ? '<span class="chip" title="Mirrored from an agent\'s own task list">auto</span>' : ''}
+        ${(t.reworks || []).length && t.status !== 'done' ? `<span class="rework" title="Reopened ${t.reworks.length}× after ${t.reworks[t.reworks.length - 1].from === 'review' ? 'review' : 'being finished'}${t.reworks[t.reworks.length - 1].reason ? ': ' + esc(t.reworks[t.reworks.length - 1].reason) : ''}">Rework${t.reworks.length > 1 ? ' ' + t.reworks.length : ''}</span>` : ''}
         <span class="tools"><button data-edit="${esc(t.id)}" title="Edit">✎</button><button class="${S.confirmDelete === t.id ? 'confirm' : ''}" data-del="${esc(t.id)}" title="Delete card">${S.confirmDelete === t.id ? 'delete?' : '✕'}</button></span></div>
       ${parent ? `<div class="par">↳ ${esc(parent.id)} ${esc(parent.title)}</div>` : ''}
       <h3>${esc(t.title)}</h3>
-      ${t.status === 'blocked' && t.note ? `<div class="why">${esc(t.note)}</div>` : t.note && t.status === 'in_progress' ? `<div class="note">${esc(t.note)}</div>` : ''}
+      ${t.status === 'blocked' && t.note ? `<div class="why">${esc(t.note)}</div>` : t.note && (t.status === 'in_progress' || t.status === 'review') ? `<div class="note">${esc(t.note)}</div>` : ''}
       ${qs.length ? `<button class="qs" data-openq="${esc(t.id)}">${qs.length === 1 ? '1 question waits for you' : qs.length + ' questions wait for you'}</button>` : ''}
       ${kids.length ? `<div class="bar" title="${done} of ${kids.length} subtasks finished"><i style="width:${Math.round(done / kids.length * 100)}%"></i></div>` : crit.total && !isDone ? `<div class="bar" title="${crit.done} of ${crit.total} checklist items done"><i style="width:${Math.round(crit.done / crit.total * 100)}%"></i></div>` : ''}
       <div class="ft">${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span><span class="nm">${esc(isDone ? 'by ' + t.assignee : t.assignee)}</span>` : '<span>Unassigned</span>'}
-        ${t.status === 'in_progress' && t.assignee ? (t.agentAlive === false ? '<span class="live stop" title="The Claude session that worked on this card has ended. Start the card again or move it.">stopped</span>' : '<span class="live">working</span>') : ''}
+        ${t.status === 'in_progress' && t.assignee ? (t.agentAlive === false ? '<span class="live stop" title="The Claude session that worked on this card has ended. Start the card again or move it.">stopped</span>' : '<span class="live">working</span>') : t.status === 'review' ? '<span class="live rev" title="Implemented, waiting for or in review">in review</span>' : ''}
         <span class="rt">${tk ? `<span title="Tokens used on this card${t.usage && t.usage.subTokens ? ' (including subtasks)' : ''} · ≈ ${money(costTotal(t))} at API prices">${fmtTok(tk)} tok</span>` : ''}<span title="${esc(t.updatedAt)}" class="time">${esc(ago(isDone ? t.finishedAt : t.updatedAt))}</span></span></div>
     </article>`;
   }
@@ -683,7 +699,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       if (c.status === 'done' && list.length) actions = `<button class="btn sm" id="checkAll">${list.every((t) => checked.has(t.id)) ? 'None' : 'All'}</button><button class="btn sm${checked.size ? ' ok' : ''}" id="archiveChecked" ${checked.size ? '' : 'disabled'} title="Move the selected cards to the archive">Archive${checked.size ? ' ' + checked.size : ''}</button>`;
       return `<section class="col" data-status="${c.status}"><div class="colh"><i></i><h2>${c.label}</h2><span class="n">${list.length}</span><span class="sp"></span>${actions}</div>
         ${c.status === 'todo' && S.adding ? `<div class="add"><input id="addIn" placeholder="${S.project === '__all' ? 'Pick a project tab first' : 'New card title, Enter to add'}" ${S.project === '__all' ? 'disabled' : ''}></div>` : ''}
-        <div class="cards">${list.length ? list.map(cardHtml).join('') : `<div class="empty">${c.status === 'blocked' ? 'Nothing blocked' : c.status === 'done' ? 'Nothing finished yet' : c.status === 'in_progress' ? 'Nobody is working on a card' : 'No cards'}</div>`}</div></section>`;
+        <div class="cards">${list.length ? list.map(cardHtml).join('') : `<div class="empty">${c.status === 'blocked' ? 'Nothing blocked' : c.status === 'review' ? 'Nothing waits for review' : c.status === 'done' ? 'Nothing finished yet' : c.status === 'in_progress' ? 'Nobody is working on a card' : 'No cards'}</div>`}</div></section>`;
     }).join('');
     document.querySelectorAll('.cards').forEach((el) => { el.scrollTop = scroll[el.parentElement.dataset.status] || 0; });
     const ai = $('#addIn'); if (ai) { ai.value = addValue; if (!ai.disabled && (S.focusAdd || addFocus)) ai.focus(); }
@@ -852,16 +868,18 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
         <div style="display:flex;gap:8px;align-items:center"><button class="btn pri" data-save="${esc(t.id)}">Save</button><button class="btn" data-editd>Cancel</button><span class="sp"></span><button class="btn${S.confirmDelete === t.id ? ' pri' : ''}" data-del="${esc(t.id)}">${S.confirmDelete === t.id ? 'Click again to delete' : 'Delete card'}</button></div>
       </div>`;
     }
-    const agentState = t.status === 'in_progress' ? (t.agentAlive === false ? ['stopped', 'var(--block)'] : t.assignee ? ['working', 'var(--doing)'] : ['in progress', 'var(--doing)']) : t.status === 'blocked' ? ['blocked', 'var(--block)'] : t.status === 'done' ? ['finished', 'var(--done)'] : ['not started', 'var(--ink)'];
+    const agentState = t.status === 'in_progress' ? (t.agentAlive === false ? ['stopped', 'var(--block)'] : t.assignee ? ['working', 'var(--doing)'] : ['in progress', 'var(--doing)']) : t.status === 'review' ? ['in review', 'var(--rev)'] : t.status === 'blocked' ? ['blocked', 'var(--block)'] : t.status === 'done' ? ['finished', 'var(--done)'] : ['not started', 'var(--ink)'];
     const tl = [];
     tl.push([t.createdAt, `Created${t.source === 'mirror' ? ' from the agent\'s task list' : t.source === 'ui' ? ' on the board' : ''}${parent ? ' as part of ' + parent.id : ''}`, '']);
     for (const w of t.work || []) { tl.push([w.from, `${w.name || 'An agent'} started working`, 'var(--doing)']); if (w.to) tl.push([w.to, `${w.name || 'The agent'} stopped working${w.tokens ? ` (${fmtTok(w.tokens)} tokens)` : ''}`, 'var(--fnt)']); }
     for (const q of decisions) if (q.answeredAt) tl.push([q.answeredAt, `You answered ${q.id}`, 'var(--done)']);
+    for (const r of t.reworks || []) tl.push([r.at, `Reopened after ${r.from === 'review' ? 'review' : 'being finished'}${r.by ? ' by ' + r.by : ''}${r.reason ? ': ' + r.reason : ''}`, 'var(--doing)']);
     for (const q of qOpen) tl.push([q.createdAt, `${q.askedBy || 'The agent'} asked ${q.id}`, 'var(--rec)']);
     if (t.status === 'done' && t.finishedAt) tl.push([t.finishedAt, `Finished${t.assignee ? ' by ' + t.assignee : ''}`, 'var(--done)']);
     if (t.status === 'in_progress' && t.agentAlive === false) tl.push([t.updatedAt, 'The agent\'s session ended while the card was in progress', 'var(--block)']);
     tl.sort((a, b) => String(b[0] || '').localeCompare(String(a[0] || '')));
-    const noteTitle = t.status === 'blocked' ? 'Blocked because' : t.status === 'done' ? 'Result' : `Latest note${t.assignee ? ' from ' + t.assignee : ''}`;
+    const lastRw = (t.reworks || []).length && t.status !== 'done' ? t.reworks[t.reworks.length - 1] : null;
+    const noteTitle = t.status === 'blocked' ? 'Blocked because' : t.status === 'done' ? 'Result' : lastRw && lastRw.reason === t.note ? `Rework: what ${lastRw.from === 'review' ? 'the review found' : 'needs fixing'}` : `Latest note${t.assignee ? ' from ' + t.assignee : ''}`;
     return head + `<div class="sb det">
       <div class="dh">${esc(proj)}${parent ? ` · part of <button class="chip" data-sel="${esc(parent.id)}">${esc(parent.id)} ${esc(parent.title)}</button>` : ''}${t.source === 'mirror' ? ' · mirrored from the agent\'s task list' : ''}</div>
       <h2 class="dtitle">${esc(t.title)}</h2>
@@ -871,10 +889,11 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
         <div>Tokens${t.usage && t.usage.subTokens ? ' incl. subtasks' : ''}<b title="≈ ${money(costTotal(t))} at API prices">${tokTotal(t) ? `${fmtTok(tokTotal(t))} · ${money(costTotal(t))}` : '–'}</b></div>
         ${crit.total ? `<div>Checklist<b>${crit.done} of ${crit.total} done</b></div>` : ''}
         ${kids.length ? `<div>Subtasks<b>${kids.filter((k) => k.status === 'done').length} of ${kids.length} done</b></div>` : ''}
+        ${(t.reworks || []).length ? `<div>Rework<b style="color:#ffd7a8">${t.reworks.length} round${t.reworks.length > 1 ? 's' : ''}</b></div>` : ''}
         <div>Updated<b title="${esc(t.updatedAt)}">${esc(ago(t.updatedAt))}</b></div>
       </div>
       ${t.note ? `<div class="sec"><h4>${esc(noteTitle)}</h4><div class="box note md" style="--pc:var(${t.status === 'blocked' || t.agentAlive === false ? '--block' : t.status === 'done' ? '--done' : '--todo'})">${md(t.note)}</div></div>` : ''}
-      <div class="sec"><h4>Description</h4>${t.description ? `<div class="md">${md(t.description)}</div>` : '<div class="muted">No description yet. Agents add one when they plan the card; you can write one with Edit.</div>'}</div>
+      <div class="sec"><h4>Description</h4>${t.description ? `<div class="md">${md(t.description, { task: t.id })}</div>` : '<div class="muted">No description yet. Agents add one when they plan the card; you can write one with Edit.</div>'}</div>
       ${kids.length ? `<div class="sec"><h4>Subtasks</h4><div class="subt">${sortFor('todo', [...kids]).map((k) => `<button data-sel="${esc(k.id)}"><i style="background:var(${STATUS[k.status].c})"></i>${esc(k.id)} ${esc(k.title)}<small>${k.assignee ? esc(k.assignee) : ''}${tokTotal(k) ? ' · ' + fmtTok(tokTotal(k)) + ' tok' : ''}</small></button>`).join('')}</div></div>` : ''}
       ${qOpen.length ? `<div class="sec"><h4>Open questions</h4>${qOpen.map((q) => qHtml(q, { inDetail: true, waiting: waitingFor(q) })).join('')}</div>` : ''}
       ${decisions.length ? `<div class="sec"><h4>Decisions</h4>${decisions.map((q) => { const d = q.decision || (q.dismissed ? 'dismissed' : 'answer'); const shown = d === 'submit' ? q.answer : d === 'option' ? q.chosenOption : d === 'accept' ? 'Accepted' + (q.recommendation ? ': ' + q.recommendation : '') : d === 'reject' ? 'Rejected' : d === 'dismissed' ? 'Dismissed' : q.comment || q.answer; return `<div class="dec"><small>${esc(q.id)} · ${esc(q.askedBy || 'agent')} asked · answered ${esc(when(q.answeredAt))}${q.delivered ? ' · received' : ' · not picked up yet'}</small><b>${esc(q.question)}</b><span><span class="badge ${esc(d)}">${esc(DECISION[d] || 'Answered')}</span> ${esc(shown || '')}${q.comment && d !== 'answer' ? ' — ' + esc(q.comment) : ''}</span></div>`; }).join('')}</div>` : ''}
@@ -1119,6 +1138,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   });
   $('#sideIn').addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.ck != null && t.dataset.task) { op('toggleCheck', { id: t.dataset.task, index: Number(t.dataset.ck), done: t.checked }).catch((err) => { t.checked = !t.checked; alertError(err); }); return; }
     if (t.dataset.cl) { const q = qById(t.dataset.cl); const d = draftFor(q); const label = q.spec.items[Number(t.dataset.i)].label; d.checked = t.checked ? [...new Set([...d.checked, label])] : d.checked.filter((x) => x !== label); }
     else if (t.dataset.ff) { const d = draftFor(qById(t.dataset.ff)); d.values[t.dataset.name] = t.type === 'checkbox' ? t.checked : t.value; }
   });
@@ -1253,7 +1273,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   });
 
   // ---------------------------------------------------------------- notifications (browser only, no tokens)
-  const NF_DEFAULT = { question: true, waiting: true, blocked: true, stopped: false, sound: false };
+  const NF_DEFAULT = { question: true, waiting: true, review: true, blocked: true, stopped: false, sound: false };
   const nf = (() => { try { return { ...NF_DEFAULT, ...JSON.parse(store.get('notify', '{}')) }; } catch { return { ...NF_DEFAULT }; } })();
   let nfOn = store.get('notifyOn', '0') === '1';
   let seen = null;
@@ -1294,11 +1314,13 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
     const waiters = state.waiters || [];
     const blocked = state.tasks.filter((t) => t.status === 'blocked' && !t.archived);
     const stopped = state.tasks.filter((t) => t.status === 'in_progress' && t.agentAlive === false && !t.archived);
-    const now = { q: new Set(qs.map((q) => q.id)), w: new Set(waiters.map((w) => w.id)), b: new Set(blocked.map((t) => t.id)), s: new Set(stopped.map((t) => t.id)) };
+    const inReview = state.tasks.filter((t) => t.status === 'review' && !t.archived);
+    const now = { q: new Set(qs.map((q) => q.id)), w: new Set(waiters.map((w) => w.id)), b: new Set(blocked.map((t) => t.id)), s: new Set(stopped.map((t) => t.id)), r: new Set(inReview.map((t) => t.id)) };
     if (seen) {
       const newQ = qs.filter((q) => !seen.q.has(q.id));
       if (newQ.length) notify('question', newQ.length === 1 ? `${newQ[0].askedBy || 'An agent'} asks` : `${newQ.length} new questions`, newQ.length === 1 ? newQ[0].question : newQ.map((q) => '• ' + q.question).join('\n').slice(0, 300), () => openSide('inbox'));
       for (const w of waiters.filter((x) => !seen.w.has(x.id))) notify('waiting', `${w.askedBy || 'An agent'} is waiting for your answer`, 'Answering lets it continue right away.', () => openSide('inbox'));
+      for (const t of inReview.filter((x) => !seen.r.has(x.id))) notify('review', `${t.id} ready for review`, t.title + (t.note ? ` — ${t.note}` : ''), () => openSide('detail', t.id));
       for (const t of blocked.filter((x) => !seen.b.has(x.id))) notify('blocked', `${t.id} blocked`, t.title + (t.note ? ` — ${t.note}` : ''), () => openSide('detail', t.id));
       for (const t of stopped.filter((x) => !seen.s.has(x.id))) notify('stopped', `${t.assignee || 'The agent'} stopped`, `${t.id} ${t.title} is still in progress`, () => openSide('detail', t.id));
     }

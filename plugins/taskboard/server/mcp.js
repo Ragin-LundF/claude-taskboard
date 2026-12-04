@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.12.0';
+const VERSION = '1.14.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -25,7 +25,7 @@ const subtaskSchema = {
     title: { type: 'string' },
     description: { type: 'string' },
     assignee: { type: 'string' },
-    status: { type: 'string', enum: ['todo', 'in_progress', 'blocked', 'done'] },
+    status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] },
     subtasks: { type: 'array', items: { type: 'object' }, description: 'same shape' },
   },
   required: ['title'],
@@ -90,19 +90,19 @@ const TOOLS = [
   },
   {
     name: 'board_finish',
-    description: 'Mark a task finished.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string' } }, required: ['id'] },
-    run: async (a) => { const t = await node.op('finish', agent(a)); return `${t.id} finished`; },
+    description: 'Mark a task finished. Ticks its checklist; list items not met in unchecked.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string' }, unchecked: { type: 'array', items: { type: ['string', 'number'] }, description: 'checklist items not met (number or text)' } }, required: ['id'] },
+    run: async (a) => { const t = await node.op('finish', agent(a)); return `${t.id} finished${t.checklist ? ` (checklist ${t.checklist.done}/${t.checklist.total})` : ''}`; },
   },
   {
     name: 'board_update',
-    description: 'Change a task. Blocker: status "blocked" + note.',
+    description: 'Change a task. Ready for review: status "review". Review found issues: status "in_progress" + note. Blocker: "blocked" + note. check/uncheck tick checklist items.',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' } },
+      properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' }, check: { type: 'array', items: { type: ['string', 'number'] } }, uncheck: { type: 'array', items: { type: ['string', 'number'] } } },
       required: ['id'],
     },
-    run: async (a) => { const t = await node.op('update', agent(a)); return `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''})`; },
+    run: async (a) => { const t = await node.op('update', agent(a)); return `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''})`; },
   },
   {
     name: 'board_ask',
@@ -371,7 +371,7 @@ function formatCreated(r) {
 
 function formatList(r) {
   if (!r.tasks.length) return `No matching tasks${r.project ? ` for ${r.project}` : ''}.`;
-  const order = { in_progress: 0, blocked: 1, todo: 2, done: 3 };
+  const order = { in_progress: 0, review: 1, blocked: 2, todo: 3, done: 4 };
   const tasks = [...r.tasks].sort((x, y) => order[x.status] - order[y.status] || Number(x.id.slice(2)) - Number(y.id.slice(2)));
   const lines = tasks.map((t) => {
     const bits = [`[${t.status}]`, t.id];
@@ -380,6 +380,7 @@ function formatList(r) {
     if (t.assignee) bits.push(`— ${t.assignee}`);
     if (t.project) bits.push(`{${t.project}}`);
     let s = bits.join(' ');
+    if (t.reworks) s += ` (rework ${t.reworks})`;
     if (t.note) s += `\n    note: ${t.note}`;
     return s;
   });
