@@ -2,6 +2,21 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.16.1
+
+- **Usage** and the **archive** have their own *This project / All projects* switch. Both follow the
+  project picked in the header, which is easy to miss with the new project switcher; an empty
+  project archive now says how many cards other projects have.
+- **Where these numbers come from** at the bottom of the usage window: the session log folders the
+  board reads, how many files and lines, how many were counted, and why lines were skipped.
+  The window warns when today's logs changed but nothing from today was counted.
+- The usage reader also accepts log lines that carry usage, model or time outside `message`.
+- The archive, the usage window and ⌘K name the board file and data folder the board server uses.
+- **Archived N** in the Finished bar opens the archive again with one click (it was only in ⌘K
+  in 1.16.0).
+- The usage window shows *Reading the session logs…* while the board reads the logs after a
+  restart or an update, instead of zeros that looked like real numbers.
+
 ## 1.16.0
 
 A new design: dark glass over a black ground, more room for the work that is still to do.

@@ -224,11 +224,13 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .dock.open .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;max-height:min(42vh,420px);overflow-y:auto;padding:2px}
 .day h4{margin:0 0 6px;font:600 12px var(--ff);color:var(--mut);display:flex;justify-content:space-between}
 .day .mini{max-width:none;margin-bottom:5px}
+#archOpen{white-space:nowrap;font-size:12.5px;padding:4px 6px;border-radius:6px}
+#archOpen:hover{background:var(--hi)}
 .dk-empty{color:var(--fnt);font-size:12.5px;padding:0 6px;white-space:nowrap}
 @media (max-width:700px){.dk-h .stt,.dk-act .lbl{display:none}}
 </style>
 <footer class="dock glass" id="dock" aria-label="Finished cards">
-  <div class="dk-h"><h2>Finished</h2><span class="stt" id="dockStat"></span><div class="strip" id="strip"></div>
+  <div class="dk-h"><h2>Finished</h2><span class="stt" id="dockStat"></span><button class="lnk" id="archOpen" title="Open the archive: archived cards, with Restore"></button><div class="strip" id="strip"></div>
     <div class="dk-act"><button class="btn sm" id="dockAll" hidden>All</button><button class="btn" id="dockArch" title="Move finished cards to the archive"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3.5h12v3H2zM3.5 6.5V13h9V6.5M6.5 9h3"/></svg><span class="lbl" id="dockArchL">Archive</span></button><button class="btn icon-btn" id="dockBtn" title="Show all finished cards (D)" aria-expanded="false"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path id="dockIco" d="m4.5 9.5 3.5-3.5 3.5 3.5"/></svg></button></div></div>
   <div class="more" id="dockMore"></div>
 </footer>
@@ -486,6 +488,10 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ldot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--done);margin-right:6px}
 .unote{font-size:12px;color:var(--fnt)}
+.unote code,.srcinfo code{font:11.5px var(--fm);background:var(--hi);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
+.srcinfo{border:1px solid var(--line);border-radius:var(--rs);padding:8px 12px;display:grid;gap:8px}
+.srcinfo summary{cursor:pointer;font-size:13px;color:var(--mut)}
+.srcinfo[open] summary{margin-bottom:4px}
 .arch{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--raise);font-size:13.5px}
 .arch span.t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tip{position:fixed;z-index:95;pointer-events:none;background:#2b323c;border:1px solid #3a434f;border-radius:8px;padding:6px 9px;font-size:12px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -563,7 +569,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.16.0';
+  const UI_VERSION = '1.16.1';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -593,6 +599,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
     search: '', agent: null,
     side: null, sel: null, editing: false, preview: false, draft: null, dtab: 'ov', round: {}, texp: null,
     inboxMode: store.get('inboxMode', 'list'), focusIdx: 0, ifilter: store.get('inboxFilter', 'all'),
+    usageAll: store.get('usageAll', '0') === '1', archAll: store.get('archAll', '0') === '1',
     lane: store.get('lane', 'in_progress'), dock: store.get('dock', '0') === '1', confirmArch: false,
     adding: false, focusAdd: false, showHistory: false, confirmBulk: false, confirmDelete: null, confirmQDelete: null,
   };
@@ -952,6 +959,8 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
     $('#dockArchL').textContent = checked.size ? `Archive ${checked.size}` : S.confirmArch ? `Archive all ${list.length}?` : 'Archive';
     arch.classList.toggle('ok', !!checked.size || S.confirmArch);
     arch.title = checked.size ? 'Move the selected cards to the archive' : `Move all ${list.length} finished cards to the archive (click twice)`;
+    const archN = state.tasks.filter((t) => t.archived).length;
+    $('#archOpen').textContent = archN ? `Archived ${archN}` : 'Archive empty';
     renderDock.list = list;
   }
 
@@ -1253,24 +1262,50 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       <div class="s">${Math.round(x.used)}% used · ${x.reset ? 'window reset, waiting for an update' : x.resetsAt ? `resets ${esc(resetText(x))}, in ${esc(until(x.resetsAt))}` : ''}</div>
       ${pace}${blockCost != null ? `<div class="s">${money(blockCost)} API-equivalent this block</div>` : ''}</div>`;
   }
+  /** Usage and archive have their own scope switch: the project picked in the header, or all projects. */
+  function scopeSeg(key) {
+    if (S.project === '__all') return `<span class="chip">all projects</span>`;
+    const all = !!S[key]; const name = (state.projects[S.project] || {}).name || 'project';
+    return `<span class="seg"><button class="${all ? '' : 'on'}" data-scope="${key}" data-v="0">${esc(name)}</button><button class="${all ? 'on' : ''}" data-scope="${key}" data-v="1">All projects</button></span>`;
+  }
+  const scopeKey = (key) => (S.project === '__all' || S[key] ? '__all' : S.project);
+  function sourceHtml(u) {
+    const sv = state.server || {}; const sc = u.scan;
+    const L = sc ? sc.lines : null;
+    const reasons = L ? [['noUsage', 'without token usage (normal: your messages, tool results)'], ['notAssistant', 'not from the assistant'], ['noModel', 'without a model'], ['synthetic', 'synthetic (not billed)'], ['badJson', 'unreadable'], ['badTime', 'without a valid time'], ['old', 'older than 35 days'], ['duplicate', 'duplicates (streamed twice)']].filter(([k]) => L[k]) : [];
+    return `<details class="srcinfo"><summary>Where these numbers come from</summary>
+      <div class="unote">Board server PID ${esc(sv.pid || '?')} · user ${esc(sv.user || '?')} · data folder <code>${esc(sv.home || '?')}</code></div>
+      ${sc ? `<table class="tbl"><tr><th>Session log folder</th><th class="num">Files</th><th class="num">Last 35 days</th><th class="num">Newest</th></tr>${sc.roots.map((r) => `<tr><td><code>${esc(r.path)}</code>${r.exists ? '' : ' <span class="muted">(missing)</span>'}</td><td class="num">${r.files}</td><td class="num">${r.recent}</td><td class="num">${r.newest ? esc(when(new Date(r.newest).toISOString())) : '–'}</td></tr>`).join('')}</table>
+        <div class="unote">${L.read.toLocaleString()} lines read, <b>${L.counted.toLocaleString()} counted</b>${reasons.length ? '; skipped: ' + reasons.map(([k, t]) => `${L[k].toLocaleString()} ${t}`).join(', ') : ''}. Newest counted message: ${sc.newestEntry ? esc(when(new Date(sc.newestEntry).toISOString())) : 'none'}. Scan took ${sc.scanMs} ms.</div>
+        ${Object.entries(sc.samples || {}).filter(([k]) => !['noUsage', 'old', 'duplicate', 'synthetic'].includes(k)).map(([k, v]) => `<div class="unote">Example of a skipped line (${esc(k)}): <code>${esc(v)}</code></div>`).join('')}
+        <div class="unote">More folders can be added with the environment variable <code>TASKBOARD_TRANSCRIPTS</code> (separated by <code>:</code>).</div>` : '<div class="unote">This board server is older than 1.16.1 and sends no scan details yet.</div>'}
+    </details>`;
+  }
   function usageHtml() {
     const u = usage && !usage.pending ? usage : { pending: true, hasData: false, scopes: {}, activeSessions: [], unknownModels: [] };
-    const sc = u.scopes[S.project === '__all' ? '__all' : S.project];
+    const sk = scopeKey('usageAll'); const sc = u.scopes[sk];
     const scopeName = S.project === '__all' ? 'all projects' : ((state.projects[S.project] || {}).name || 'project');
     const empty = { cost: 0, tokens: 0, out: 0, messages: 0 };
-    const tile = (k, x) => `<div class="tile"><span class="k">${k}</span><span class="v">${money(x.cost)}</span><span class="s">${fmtTok(x.tokens)} tokens</span></div>`;
+    const tile = (k, x) => (u.pending ? `<div class="tile"><span class="k">${k}</span><span class="v" style="color:var(--fnt)">…</span><span class="s">reading session logs</span></div>`
+      : `<div class="tile"><span class="k">${k}</span><span class="v">${money(x.cost)}</span><span class="s">${fmtTok(x.tokens)} tokens</span></div>`);
     const days = sc ? sc.days : [];
     const max = Math.max(...days.map((d) => d.cost), 0.01);
     const todayKey = days.length ? days[days.length - 1].day : '';
     let sessions = u.activeSessions || [];
-    if (S.project !== '__all') sessions = sessions.filter((x) => x.project === S.project);
+    if (sk !== '__all') sessions = sessions.filter((x) => x.project === S.project);
     const now = Date.now();
     const ls = state.limitsSources || { source: 'statusline' };
     const srcAgo = (t) => (t ? ago(new Date(t).toISOString()) : 'no data yet');
     const apiSt = ls.apiStatus;
     usageHtml._days = days;
-    return `<div class="sh"><h2>Usage</h2><span class="chip">${esc(scopeName)}</span><span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
-    <div class="sb">
+    const sc0 = u.scan; const newest = sc0 ? Math.max(0, ...sc0.roots.map((r) => r.newest || 0)) : 0;
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const allToday = (u.scopes.__all || {}).today;
+    const warn = !u.pending && sc0 && newest >= t0.getTime() && allToday && !allToday.tokens
+      ? `<div class="box note" style="--pc:var(--doing)"><b>Session logs changed today, but no message from today was counted.</b><div class="muted" style="margin-top:4px">Open “Where these numbers come from” below: it shows which lines were skipped and why. Please send that line to the plugin's issue tracker.</div></div>` : '';
+    void scopeName;
+    return `<div class="sh"><h2>Usage</h2>${scopeSeg('usageAll')}<span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="sb">${warn}${u.pending ? '<div class="box note" style="display:flex;gap:10px;align-items:center"><span class="spin"></span><div><b>Reading the session logs…</b><div class="muted">After a restart or an update the board reads up to 35 days of logs once. Large histories take a little while; the numbers appear by themselves.</div></div></div>' : ''}
       <div class="srcbar"><span>Plan limits from</span><span class="seg">
         <button data-src="statusline" class="${ls.source === 'statusline' ? 'on' : ''}" title="Only terminal sessions deliver data. No Keychain access.">Status line</button>
         <button data-src="api" class="${ls.source === 'api' ? 'on' : ''}" title="Works for chat windows, the desktop app and the terminal. Reads your Claude Code login (macOS asks once). Unofficial endpoint.">Usage API</button>
@@ -1286,6 +1321,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       <div style="overflow-x:auto"><table class="tbl"><tr><th>Project</th><th>Model</th><th class="num">Context</th><th class="num">Cost</th><th class="num">Last</th></tr>${sessions.length ? sessions.slice(0, 8).map((x) => `<tr><td><span class="ldot"></span>${esc(x.projectName || '?')}</td><td>${esc(shortModel(x.model))}</td><td class="num">${fmtTok(x.context)}</td><td class="num">${money(x.cost)}</td><td class="num">${now - x.last < 60000 ? 'just now' : esc(hm(now - x.last)) + ' ago'}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">No session active in the last 15 minutes</td></tr>'}</table></div>
       <div class="sub">Models · 30 days</div>
       <table class="tbl"><tr><th>Model</th><th class="num">Tokens</th><th class="num">Cost</th></tr>${sc && sc.models.length ? sc.models.slice(0, 6).map((m) => `<tr><td>${esc(shortModel(m.model))}</td><td class="num">${fmtTok(m.tokens)}</td><td class="num">${money(m.cost)}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">No usage yet</td></tr>'}</table>
+      ${sourceHtml(u)}
       <div class="unote">${u.pending ? 'Reading the session logs… ' : ''}Cost is an API list-price estimate from the local session logs${u.unknownModels && u.unknownModels.length ? ' (no price for ' + esc(u.unknownModels.map(shortModel).join(', ')) + ')' : ''}. On a subscription it shows what the same usage would cost on the API.</div>
     </div>`;
   }
@@ -1306,9 +1342,12 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
   }
 
   function archiveHtml() {
-    const list = state.tasks.filter((t) => t.archived && inProject(t.project)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-    return `<div class="sh"><h2>Archive</h2>${list.length ? `<span class="chip">${list.length}</span>` : ''}<span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
-    <div class="sb">${list.length ? list.map((t) => `<div class="arch"><span class="chip">${esc(t.id)}</span><span class="t" title="${esc(t.title)}">${esc(t.title)}</span><button class="btn sm" data-sel="${esc(t.id)}">Details</button><button class="btn sm" data-restore="${esc(t.id)}">Restore</button></div>`).join('') : '<div class="empty">Archived cards land here and can be restored.</div>'}</div>`;
+    const sk = scopeKey('archAll');
+    const list = state.tasks.filter((t) => t.archived && (sk === '__all' || t.project === sk)).sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    const total = state.tasks.filter((t) => t.archived).length; const sv = state.server || {};
+    return `<div class="sh"><h2>Archive</h2>${list.length ? `<span class="cnt">${list.length}</span>` : ''}${scopeSeg('archAll')}<span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="sb">${list.length ? list.map((t) => `<div class="arch"><span class="chip">${esc(t.id)}</span>${sk === '__all' && state.projects[t.project] ? `<span class="chip"><i style="background:${colorFor(t.project)}"></i>${esc(state.projects[t.project].name)}</span>` : ''}<span class="t" title="${esc(t.title)}">${esc(t.title)}</span><button class="btn sm" data-sel="${esc(t.id)}">Details</button><button class="btn sm" data-restore="${esc(t.id)}">Restore</button></div>`).join('') : `<div class="empty">${total ? `No archived cards in this project. ${total} in other projects: switch to <b>All projects</b> above.` : 'Archived cards land here and can be restored.'}</div>`}
+      <div class="unote" style="margin-top:auto">${total} archived card${total === 1 ? '' : 's'} in total · read from <code>${esc(sv.boardFile || '?')}</code> by board server PID ${esc(sv.pid || '?')} (user ${esc(sv.user || '?')})</div></div>`;
   }
 
   // ---------------------------------------------------------------- modal (card, inbox, usage, archive, avatars)
@@ -1386,7 +1425,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
   document.addEventListener('click', (e) => {
     const tgt = e.target;
     if (!tgt.closest('#notifyPop,#bellBtn,#projPop,#projBtn,#crewPop,#crew')) closePops();
-    const el = tgt.closest('[data-pin],[data-proj],[data-agent],[data-sel],[data-close],[data-mode],[data-step],[data-editd],[data-pv],[data-save],[data-restore],[data-src],[data-check],[data-edit],[data-del],[data-openq],[data-lane],[data-dtab],[data-setst],[data-round],[data-ifilter],[data-texp],[data-seltests],#addBtn,#inboxBtn,#rings,#moreBtn,#acceptAll,#histToggle,#projBtn,#crew,#dockBtn,#dockAll,#dockArch,.card,.mini,#ver');
+    const el = tgt.closest('[data-pin],[data-proj],[data-agent],[data-sel],[data-close],[data-mode],[data-step],[data-editd],[data-pv],[data-save],[data-restore],[data-src],[data-check],[data-edit],[data-del],[data-openq],[data-lane],[data-scope],[data-dtab],[data-setst],[data-round],[data-ifilter],[data-texp],[data-seltests],#addBtn,#inboxBtn,#rings,#moreBtn,#acceptAll,#histToggle,#projBtn,#crew,#dockBtn,#dockAll,#dockArch,#archOpen,.card,.mini,#ver');
     if (!el) return;
     const ds = el.dataset;
     if (ds.pin) { e.preventDefault(); e.stopPropagation(); const l = pins(); store.set('pins', JSON.stringify(l.includes(ds.pin) ? l.filter((x) => x !== ds.pin) : [...l, ds.pin])); $('#projList').innerHTML = projRows($('#projQ').value); projHi(); $('#projQ').focus(); return; }
@@ -1396,6 +1435,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
     if (el.id === 'projBtn') { openProjPop(); return; }
     if (el.id === 'crew') { const p = $('#crewPop'); const o = p.classList.contains('open'); closePops(); if (!o) { p.classList.add('open'); placePop(p, el); } return; }
     if (ds.lane) { S.lane = ds.lane; store.set('lane', ds.lane); renderBoard(); return; }
+    if (el.id === 'archOpen') { openSide('archive'); return; }
     if (el.id === 'dockBtn') { S.dock = !S.dock; store.set('dock', S.dock ? '1' : '0'); renderBoard(); return; }
     if (el.id === 'dockAll') { const l = renderDock.list || []; const allOn = l.every((x) => checked.has(x.id)); l.forEach((x) => (allOn ? checked.delete(x.id) : checked.add(x.id))); renderBoard(); return; }
     if (el.id === 'dockArch') {
@@ -1407,6 +1447,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       checked.clear(); if (!ids.length) { renderBoard(); return; }
       op('archive', { ids }).then(() => toast(`${ids.length} card${ids.length > 1 ? 's' : ''} moved to the archive`, 'ok')).catch(alertError); return;
     }
+    if (ds.scope) { S[ds.scope] = ds.v === '1'; store.set(ds.scope, ds.v); renderSide(); return; }
     if (ds.dtab) { S.dtab = ds.dtab; renderSide(); return; }
     if (ds.setst) {
       const t = taskById(S.sel); if (!t || t.status === ds.setst) return;
@@ -1594,7 +1635,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
     ];
     return cmds;
   }
-  function palette(on) { $('#palBg').classList.toggle('open', on); if (on) { closePops(); $('#palVer').innerHTML = `<span class="conn${connect.live ? ' live' : ''}"></span>Taskboard page v${UI_VERSION} · board server v${esc(state.serverVersion || '?')} · ${connect.live ? 'live' : 'reconnecting'}`; $('#palIn').value = ''; palSel = 0; palList(); $('#palIn').focus(); } }
+  function palette(on) { $('#palBg').classList.toggle('open', on); if (on) { closePops(); $('#palVer').innerHTML = `<span class="conn${connect.live ? ' live' : ''}"></span>Taskboard page v${UI_VERSION} · board server v${esc(state.serverVersion || '?')} · ${connect.live ? 'live' : 'reconnecting'} · data ${esc((state.server || {}).home || '?')}`; $('#palIn').value = ''; palSel = 0; palList(); $('#palIn').focus(); } }
   function palList() {
     const q = $('#palIn').value.toLowerCase().trim();
     const l = commands().filter((c) => !q || c[0].toLowerCase().includes(q)).slice(0, 12);

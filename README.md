@@ -122,7 +122,7 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Finish a card | Drag it onto the **Finished** bar at the bottom (drag it back out to reopen it) |
 | See finished cards | The **Finished** bar shows the latest; ˄ or `D` opens all of them, grouped by day |
 | Add a card yourself | **+** in *To do*, or `N` (pick a project first) |
-| Archive finished cards | **Archive** in the Finished bar (click twice for all), or open the bar, tick cards and click **Archive N**. ⌘K → *Open the archive* lists archived cards and restores them |
+| Archive finished cards | **Archive** in the Finished bar (click twice for all), or open the bar, tick cards and click **Archive N**. **Archived N** in the bar (or ⌘K → *Open the archive*) lists archived cards and restores them; switch to **All projects** there to see every project |
 | Delete a card | Hover → ✕ → click again to confirm, or **Delete card** while editing |
 | Answer questions | **Inbox** (`I`): test plans and questions in their own sections, filtered with *All / Questions / Tests*; all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
 | Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
@@ -314,7 +314,9 @@ details and the pace.
 
 Click the rings (or press `U`) for details: % left, reset time and pace ("on track", "ahead of pace",
 "limit reached around 15:40 at this pace"), plus token usage and cost today, over 7 and 30 days,
-per day, per model and for active sessions.
+per day, per model and for active sessions. The window follows the project picked in the header;
+switch to **All projects** at the top to see everything. **Where these numbers come from** at the
+bottom lists the session log folders, how many lines were counted and why others were skipped.
 
 ![Usage panel](docs/screenshots/usage.jpg)
 
