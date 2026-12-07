@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.14.0';
+const VERSION = '1.15.1';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -96,13 +96,31 @@ const TOOLS = [
   },
   {
     name: 'board_update',
-    description: 'Change a task. Ready for review: status "review". Review found issues: status "in_progress" + note. Blocker: "blocked" + note. check/uncheck tick checklist items.',
+    description: 'Change a task. Ready for review: status "review" (+ testPlan when the user should test). Review found issues: status "in_progress" + note. Blocker: "blocked" + note. check/uncheck tick checklist items.',
     inputSchema: {
       type: 'object',
-      properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' }, check: { type: 'array', items: { type: ['string', 'number'] } }, uncheck: { type: 'array', items: { type: ['string', 'number'] } } },
+      properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' }, check: { type: 'array', items: { type: ['string', 'number'] } }, uncheck: { type: 'array', items: { type: ['string', 'number'] } },
+        testPlan: { type: 'object', description: 'what the user tests: {sections:[{title, items:[text or {label,hint}]}]}' } },
       required: ['id'],
     },
-    run: async (a) => { const t = await node.op('update', agent(a)); return `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''})`; },
+    run: async (a) => {
+      const { testPlan, ...rest } = a;
+      let plan = null;
+      if (testPlan) {
+        // validate first, so a broken plan does not leave the card half-updated
+        try { plan = a2ui.validateComponent({ component: 'TestPlan', question: testPlan.title || 'Please test', ...testPlan, title: undefined }); }
+        catch (e) { throw new Error(`testPlan: ${e.message}`); }
+      }
+      const t = await node.op('update', agent(rest));
+      let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''})`;
+      if (plan) {
+        if (!testPlan.title) plan.spec.question = `Please test ${t.id}${t.reworks ? ` (round ${t.reworks + 1})` : ''}: ${t.title}`;
+        else if (t.reworks) plan.spec.question += ` (round ${t.reworks + 1})`;
+        const r = await node.op('askComponent', { project: t.project || project.path, projectName: project.name, externalId: `TEST-${t.id}${t.reworks ? `-r${t.reworks}` : ''}`, kind: 'TestPlan', spec: plan.spec, taskId: t.id, askedBy: testPlan.askedBy || t.assignee || null, askerPid: process.ppid });
+        out += `\nTest plan ${r.id} ${r.status === 'answered' ? `already answered → ${r.answer}` : 'is on the board'}; the result arrives automatically.`;
+      }
+      return out;
+    },
   },
   {
     name: 'board_ask',

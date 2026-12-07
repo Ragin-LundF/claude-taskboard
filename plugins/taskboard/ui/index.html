@@ -247,6 +247,38 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 .form label.bool{display:flex;gap:8px;align-items:center}
 .form .req{color:var(--block);margin-left:2px}
 .info{border-left:3px solid var(--todo);padding:2px 0 2px 10px}
+.tpr{display:grid;gap:6px;padding-bottom:10px}
+.tpr+.tpr{border-top:1px solid var(--line);padding-top:10px}
+.tpr-h{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--fnt);flex-wrap:wrap}
+.tpr-h b.ok{color:#8fe3c0}.tpr-h b.warn{color:var(--doing)}
+.tpr h5{margin:10px 0 4px;font:600 14px var(--fd);color:var(--ink)}
+.tpr h5:first-child{margin-top:0}
+.tpl,.md .tpl{list-style:none;margin:0 0 6px;padding:0}
+.tpl li{margin:3px 0}
+.tpl label{display:flex;gap:8px;align-items:baseline;cursor:pointer}
+.tpl input{width:16px;height:16px;flex:none;margin:0;accent-color:var(--done);transform:translateY(3px)}
+.tpl input:disabled{cursor:default}
+.tpl li.done span{color:var(--mut)}
+.tpl li.open em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--doing);background:color-mix(in srgb,var(--doing) 14%,transparent);border-radius:5px;padding:0 5px;margin-left:4px}
+.tpl small{display:block;color:var(--fnt);font-size:12.5px}
+.tpc{width:100%;min-height:52px;resize:vertical;border-radius:9px;border:1px solid var(--line);background:var(--bg);padding:8px 10px;outline:none;font-size:14px}
+.tpc:focus{border-color:var(--act)}
+.tpa{display:flex;align-items:center;gap:8px}
+.tpq{margin:0;padding:4px 12px;border-left:3px solid var(--doing);color:var(--mut);font-size:13.5px}
+.tp{display:grid;gap:10px}
+.tp-top{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mut)}
+.tp-bar{flex:1;height:6px;border-radius:3px;background:var(--hi);overflow:hidden;max-width:200px}
+.tp-bar i{display:block;height:100%;background:var(--done);border-radius:3px}
+.tp-top .lnk{margin-left:auto}
+.tp-sec{display:grid;gap:5px}
+.tp-sec h4{margin:4px 0 2px;font:600 14px var(--fd)}
+.tp-item{display:flex;gap:9px;align-items:flex-start;padding:7px 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-size:13.5px;line-height:1.45;cursor:pointer}
+.tp-item:hover{border-color:var(--line2)}
+.tp-item.on{border-color:color-mix(in srgb,var(--done) 45%,var(--line));background:color-mix(in srgb,var(--done) 7%,var(--panel))}
+.tp-item input{accent-color:var(--done);width:16px;height:16px;margin:2px 0 0;flex:none}
+.tp-item small{display:block;color:var(--fnt);font-size:12.5px;margin-top:2px}
+.tp-item code{font:12.5px var(--fm);background:var(--hi);border-radius:4px;padding:0 4px}
+.tp-n{color:var(--fnt);font-size:12px;font-variant-numeric:tabular-nums;margin-right:2px}
 .state{display:flex;gap:10px;align-items:flex-start;font-size:13px;border-radius:10px;padding:8px 10px;background:var(--panel);border:1px solid var(--line)}
 .state small{display:block;color:var(--fnt);font-size:12px}
 .state.err{border-color:color-mix(in srgb,var(--block) 50%,var(--line))}
@@ -406,7 +438,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.14.0';
+  const UI_VERSION = '1.15.1';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -416,8 +448,8 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   ];
   const STATUS = Object.fromEntries(COLUMNS.map((c) => [c.status, c]));
   const AVATAR_COLORS = ['#7c8cff', '#f5b84b', '#3ddc97', '#ff8fa3', '#5cc8ff', '#c792ea', '#ffcb6b', '#89ddff'];
-  const STRUCTURED_KINDS = ['MultiChoice', 'Checklist', 'Form', 'Range', 'DateTime', 'Ranking'];
-  const KIND_LABEL = { Decision: 'Choose one', Confirm: 'Accept or reject', MultiChoice: 'Choose any', Checklist: 'Checklist', Form: 'Form', Range: 'Number', DateTime: 'Date / time', Ranking: 'Order', Info: 'Note' };
+  const STRUCTURED_KINDS = ['MultiChoice', 'Checklist', 'Form', 'Range', 'DateTime', 'Ranking', 'TestPlan'];
+  const KIND_LABEL = { Decision: 'Choose one', Confirm: 'Accept or reject', MultiChoice: 'Choose any', Checklist: 'Checklist', Form: 'Form', Range: 'Number', DateTime: 'Date / time', Ranking: 'Order', Info: 'Note', TestPlan: 'Test plan' };
   const DECISION = { accept: 'Accepted', reject: 'Rejected', option: 'Chosen', answer: 'Answered', dismissed: 'Dismissed', submit: 'Submitted', acknowledge: 'Acknowledged' };
 
   const store = {
@@ -488,6 +520,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   }
   function alertError(err) { console.error(err); toast(err.message || String(err), 'err', 7000); }
 
+  /** Inline Markdown only (code, bold, italic, links); the text is escaped first. */
+  const mdi = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
   /** Small, safe Markdown: text is escaped first, then formatted (headings, lists, task lists, code, tables, quotes, links). */
   function md(src, opts = {}) {
     let ck = 0; // checklist items in order, numbered like the server does (bullet lists only)
@@ -679,7 +714,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       ${parent ? `<div class="par">↳ ${esc(parent.id)} ${esc(parent.title)}</div>` : ''}
       <h3>${esc(t.title)}</h3>
       ${t.status === 'blocked' && t.note ? `<div class="why">${esc(t.note)}</div>` : t.note && (t.status === 'in_progress' || t.status === 'review') ? `<div class="note">${esc(t.note)}</div>` : ''}
-      ${qs.length ? `<button class="qs" data-openq="${esc(t.id)}">${qs.length === 1 ? '1 question waits for you' : qs.length + ' questions wait for you'}</button>` : ''}
+      ${qs.length ? `<button class="qs" data-openq="${esc(t.id)}">${qs.length === 1 ? (qs[0].kind === 'TestPlan' ? 'Test plan waits for you' : '1 question waits for you') : qs.length + ' questions wait for you'}</button>` : ''}
       ${kids.length ? `<div class="bar" title="${done} of ${kids.length} subtasks finished"><i style="width:${Math.round(done / kids.length * 100)}%"></i></div>` : crit.total && !isDone ? `<div class="bar" title="${crit.done} of ${crit.total} checklist items done"><i style="width:${Math.round(crit.done / crit.total * 100)}%"></i></div>` : ''}
       <div class="ft">${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span><span class="nm">${esc(isDone ? 'by ' + t.assignee : t.assignee)}</span>` : '<span>Unassigned</span>'}
         ${t.status === 'in_progress' && t.assignee ? (t.agentAlive === false ? '<span class="live stop" title="The Claude session that worked on this card has ended. Start the card again or move it.">stopped</span>' : '<span class="live">working</span>') : t.status === 'review' ? '<span class="live rev" title="Implemented, waiting for or in review">in review</span>' : ''}
@@ -717,6 +752,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
     if (q.kind === 'Range') d.value = sp.default ?? sp.recommended ?? sp.min;
     if (q.kind === 'DateTime') d.value = sp.default || '';
     if (q.kind === 'Ranking') d.order = [...(sp.items || [])];
+    if (q.kind === 'TestPlan') d.passed = [];
     qInput[q.id] = d; return d;
   }
   function contextFor(q) {
@@ -733,6 +769,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       case 'Range': return { value: Number(d.value) };
       case 'DateTime': if (!d.value) throw new Error('Pick a value first'); return { value: d.value };
       case 'Ranking': return { order: d.order };
+      case 'TestPlan': return { passed: d.passed };
       default: return {};
     }
   }
@@ -763,6 +800,16 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
         const type = sp.mode === 'time' ? 'time' : sp.mode === 'datetime' ? 'datetime-local' : 'date';
         return `<input type="${type}" data-dt="${qid}" value="${esc(inp.value || '')}" ${sp.min ? `min="${esc(sp.min)}"` : ''} ${sp.max ? `max="${esc(sp.max)}"` : ''} aria-label="${esc(q.question)}">`;
       }
+      case 'TestPlan': {
+        const all = []; (sp.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => all.push(`${i + 1}.${j + 1}`)));
+        const done = inp.passed.filter((x) => all.includes(x)).length;
+        return `<div class="tp">
+          <div class="tp-top"><span class="tp-bar"><i style="width:${all.length ? Math.round(done / all.length * 100) : 0}%"></i></span><span>${done} of ${all.length} checked</span>
+            <button class="lnk" data-tpall="${qid}">${done === all.length ? 'Clear all' : 'Mark all as working'}</button></div>
+          ${(sp.sections || []).map((sec, i) => `<div class="tp-sec">${sec.title ? `<h4>${i + 1}. ${mdi(sec.title)}</h4>` : ''}
+            ${sec.items.map((it, j) => { const id = `${i + 1}.${j + 1}`; const on = inp.passed.includes(id); return `<label class="tp-item${on ? ' on' : ''}"><input type="checkbox" data-tp="${qid}" data-id="${id}" ${on ? 'checked' : ''}><span><span class="tp-n">${id}</span> ${mdi(it.label)}${it.hint ? `<small>${mdi(it.hint)}</small>` : ''}</span></label>`; }).join('')}</div>`).join('')}
+        </div>`;
+      }
       case 'Ranking':
         return `<div class="rank">${inp.order.map((it, i) => `<div><b>${i + 1}</b><span>${esc(it)}</span><button data-rkup="${qid}" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button><button data-rkdown="${qid}" data-i="${i}" ${i === inp.order.length - 1 ? 'disabled' : ''} title="Move down">↓</button></div>`).join('')}</div>`;
       default: return '';
@@ -788,8 +835,8 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       const del = `<button class="lnk${S.confirmQDelete === q.id ? ' danger' : ''}" data-qdelete="${esc(q.id)}" title="Remove without telling the agent (e.g. a duplicate)">${S.confirmQDelete === q.id ? 'Click again to delete' : 'Delete'}</button>`;
       const dismiss = `<button class="lnk" data-qdismiss="${esc(q.id)}" title="Tell the agent you won't answer this">Dismiss</button>`;
       if (kind === 'Info') return `${head}${sp.text ? `<div class="info md">${md(sp.text)}</div>` : ''}<div class="row">${del}<span class="sp"></span><button class="btn sm pri" data-qack="${esc(q.id)}">Got it</button></div></div>`;
-      const comment = `<textarea data-qtext="${esc(q.id)}" placeholder="Optional comment (⌘/Ctrl+Enter sends)">${esc(qDrafts[q.id] || '')}</textarea>`;
-      if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}<div class="row">${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">Send</button></div></div>`;
+      const comment = `<textarea data-qtext="${esc(q.id)}" placeholder="${kind === 'TestPlan' ? 'What did not work? Notes on the open points (optional, ⌘/Ctrl+Enter sends)' : 'Optional comment (⌘/Ctrl+Enter sends)'}">${esc(qDrafts[q.id] || '')}</textarea>`;
+      if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}<div class="row">${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">${kind === 'TestPlan' ? 'Send test results' : 'Send'}</button></div></div>`;
       const decide = q.recommendation ? `<div class="opts inline"><button class="opt t-accept" data-qdecide="accept" data-q="${esc(q.id)}"><b>${esc(sp.acceptLabel || 'Accept')}</b>${keys ? '<span class="kbd k">A</span>' : ''}</button><button class="opt t-reject" data-qdecide="reject" data-q="${esc(q.id)}"><b>${esc(sp.rejectLabel || 'Reject')}</b>${keys ? '<span class="kbd k">R</span>' : ''}</button></div>` : '';
       const options = (q.options || []).map(optOf);
       const optHtml = options.length ? `<div class="opts${options.some((o) => o.description) ? '' : ' inline'}">${options.map((o, i) => `<button class="opt t-${esc(o.type || 'neutral')}" data-qopt="${esc(q.id)}" data-i="${i}"><b>${esc(o.label)}</b>${o.description ? `<small>${esc(o.description)}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>` : '';
@@ -848,8 +895,9 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
     if (!t) { S.side = 'inbox'; S.sel = null; return inboxHtml(); }
     const col = STATUS[t.status];
     const kids = kidsOf(t.id);
-    const qOpen = openQuestions().filter((q) => q.taskId === t.id);
-    const decisions = (state.questions || []).filter((q) => q.taskId === t.id && q.status !== 'open').sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || ''));
+    const qOpen = openQuestions().filter((q) => q.taskId === t.id && q.kind !== 'TestPlan');
+    const decisions = (state.questions || []).filter((q) => q.taskId === t.id && q.status !== 'open' && q.kind !== 'TestPlan').sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || ''));
+    const plans = (state.questions || []).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const crit = checklist(t.description);
     const proj = (state.projects[t.project] || {}).name || t.project;
     const parent = t.parentId && taskById(t.parentId);
@@ -875,6 +923,11 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
     for (const q of decisions) if (q.answeredAt) tl.push([q.answeredAt, `You answered ${q.id}`, 'var(--done)']);
     for (const r of t.reworks || []) tl.push([r.at, `Reopened after ${r.from === 'review' ? 'review' : 'being finished'}${r.by ? ' by ' + r.by : ''}${r.reason ? ': ' + r.reason : ''}`, 'var(--doing)']);
     for (const q of qOpen) tl.push([q.createdAt, `${q.askedBy || 'The agent'} asked ${q.id}`, 'var(--rec)']);
+    plans.forEach((q, i) => {
+      const round = plans.length > 1 ? ` (round ${i + 1})` : '';
+      tl.push([q.createdAt, `${q.askedBy || 'The agent'} asked you to test${round}`, 'var(--rec)']);
+      if (q.status !== 'open' && q.answeredAt) { const c = q.answerContext || {}; tl.push([q.answeredAt, q.dismissed ? `You skipped the test${round}` : `You sent test results${round}: ${(c.passed || []).length} of ${c.total || '?'} passed`, (c.open || []).length || q.dismissed ? 'var(--doing)' : 'var(--done)']); }
+    });
     if (t.status === 'done' && t.finishedAt) tl.push([t.finishedAt, `Finished${t.assignee ? ' by ' + t.assignee : ''}`, 'var(--done)']);
     if (t.status === 'in_progress' && t.agentAlive === false) tl.push([t.updatedAt, 'The agent\'s session ended while the card was in progress', 'var(--block)']);
     tl.sort((a, b) => String(b[0] || '').localeCompare(String(a[0] || '')));
@@ -897,9 +950,45 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
       ${kids.length ? `<div class="sec"><h4>Subtasks</h4><div class="subt">${sortFor('todo', [...kids]).map((k) => `<button data-sel="${esc(k.id)}"><i style="background:var(${STATUS[k.status].c})"></i>${esc(k.id)} ${esc(k.title)}<small>${k.assignee ? esc(k.assignee) : ''}${tokTotal(k) ? ' · ' + fmtTok(tokTotal(k)) + ' tok' : ''}</small></button>`).join('')}</div></div>` : ''}
       ${qOpen.length ? `<div class="sec"><h4>Open questions</h4>${qOpen.map((q) => qHtml(q, { inDetail: true, waiting: waitingFor(q) })).join('')}</div>` : ''}
       ${decisions.length ? `<div class="sec"><h4>Decisions</h4>${decisions.map((q) => { const d = q.decision || (q.dismissed ? 'dismissed' : 'answer'); const shown = d === 'submit' ? q.answer : d === 'option' ? q.chosenOption : d === 'accept' ? 'Accepted' + (q.recommendation ? ': ' + q.recommendation : '') : d === 'reject' ? 'Rejected' : d === 'dismissed' ? 'Dismissed' : q.comment || q.answer; return `<div class="dec"><small>${esc(q.id)} · ${esc(q.askedBy || 'agent')} asked · answered ${esc(when(q.answeredAt))}${q.delivered ? ' · received' : ' · not picked up yet'}</small><b>${esc(q.question)}</b><span><span class="badge ${esc(d)}">${esc(DECISION[d] || 'Answered')}</span> ${esc(shown || '')}${q.comment && d !== 'answer' ? ' — ' + esc(q.comment) : ''}</span></div>`; }).join('')}</div>` : ''}
+      ${plans.length ? userTestsHtml(plans) : ''}
       ${(t.work || []).length ? `<div class="sec"><h4>Work sessions</h4>${t.work.map((w) => `<div class="wp"><span class="av">${avatar(w.name || '?', t.project)}</span><span>${esc(w.name || 'An agent')} · ${esc(when(w.from))} – ${w.to ? esc(when(w.to)) : 'now'}</span><span>${w.tokens ? fmtTok(w.tokens) + ' tok' : ''}</span></div>`).join('')}</div>` : ''}
       <div class="sec"><h4>Activity</h4><div class="tl">${tl.map(([at, text, c]) => `<div style="--tc:${c || 'var(--fnt)'}"><small>${esc(when(at))}</small>${esc(text)}</div>`).join('')}</div></div>
     </div>`;
+  }
+
+  /** "User tests" in a card: every test plan round, the open one to tick, older ones with their result. */
+  function userTestsHtml(plans) {
+    const itemsOf = (q) => { const out = []; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => out.push({ id: `${i + 1}.${j + 1}`, sec: i, ...it }))); return out; };
+    const rounds = plans.map((q, n) => {
+      const items = itemsOf(q); const qid = esc(q.id);
+      const label = plans.length > 1 ? `Round ${n + 1}` : '';
+      const list = (state) => (q.spec.sections || []).map((sec, i) => `${sec.title ? `<h5>${mdi(sec.title)}</h5>` : ''}<ul class="tpl">${items.filter((x) => x.sec === i).map((it) => {
+        const st = state(it.id);
+        const box = st === 'edit' || st === 'editon'
+          ? `<input type="checkbox" data-tp="${qid}" data-id="${it.id}" ${st === 'editon' ? 'checked' : ''}>`
+          : `<input type="checkbox" disabled ${st === 'pass' ? 'checked' : ''}>`;
+        return `<li class="${st === 'pass' || st === 'editon' ? 'done' : st === 'open' ? 'open' : ''}"><label>${box}<span>${mdi(it.label)}${st === 'open' ? ' <em>open</em>' : ''}${it.hint ? `<small>${mdi(it.hint)}</small>` : ''}</span></label></li>`;
+      }).join('')}</ul>`).join('');
+      if (q.status === 'open' && pending[q.id]) return `<div class="tpr">${label ? `<div class="tpr-h">${label}</div>` : ''}${qHtml(q, { inDetail: true })}</div>`;
+      if (q.status === 'open') {
+        const d = draftFor(q); const done = d.passed.filter((x) => items.some((i) => i.id === x)).length;
+        return `<div class="tpr cur">
+          <div class="tpr-h">${label ? `${label} · ` : ''}${esc(q.askedBy || 'The agent')} asks you to test${waitingFor(q) ? ' · <span class="wchip">agent waiting</span>' : ''}<span class="sp"></span>${done} of ${items.length} checked</div>
+          ${q.spec.details ? `<div class="md">${md(q.spec.details)}</div>` : ''}
+          <div class="md">${list((id) => (d.passed.includes(id) ? 'editon' : 'edit'))}</div>
+          <textarea class="tpc" data-qtext="${qid}" placeholder="What did not work? Notes on the open points (optional)">${esc(qDrafts[q.id] || '')}</textarea>
+          <div class="tpa"><button class="lnk" data-tpall="${qid}">${done === items.length ? 'Clear all' : 'Mark all as working'}</button><button class="lnk" data-qdismiss="${qid}" title="Tell the agent you won't test this">Skip</button><span class="sp"></span><button class="btn sm pri" data-qsubmit="${qid}">Send test results</button></div>
+        </div>`;
+      }
+      const c = q.answerContext || {}; const passed = c.passed || [];
+      const res = q.dismissed ? 'Skipped' : (c.open || []).length ? `${passed.length} of ${c.total || items.length} passed` : `All ${c.total || items.length} passed`;
+      return `<div class="tpr">
+        <div class="tpr-h">${label ? `${label} · ` : ''}<b class="${(c.open || []).length || q.dismissed ? 'warn' : 'ok'}">${esc(res)}</b> · ${esc(when(q.answeredAt))}<span class="sp"></span>${q.delivered ? `✓ received by ${esc(q.askedBy || 'the agent')}` : `waiting for ${esc(q.askedBy || 'the agent')} <button class="lnk" data-qreopen="${qid}">Change</button>`}</div>
+        <div class="md">${list((id) => (passed.includes(id) ? 'pass' : q.dismissed ? '' : 'open'))}</div>
+        ${c.comment ? `<blockquote class="tpq">${esc(c.comment)}</blockquote>` : ''}
+      </div>`;
+    });
+    return `<div class="sec"><h4>User tests</h4>${rounds.reverse().join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- usage panel
@@ -1106,12 +1195,13 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
 
   // question interactions (inbox and card details share them)
   $('#sideIn').addEventListener('click', (e) => {
-    const el = e.target.closest('[data-mc],[data-rkup],[data-rkdown],[data-rgrec],[data-qsubmit],[data-qack],[data-qretry],[data-qedit],[data-qdecide],[data-qopt],[data-qsend],[data-qreopen],[data-wreset],[data-qreceived],[data-qdelete],[data-qdismiss],[data-qhide]');
+    const el = e.target.closest('[data-tpall],[data-mc],[data-rkup],[data-rkdown],[data-rgrec],[data-qsubmit],[data-qack],[data-qretry],[data-qedit],[data-qdecide],[data-qopt],[data-qsend],[data-qreopen],[data-wreset],[data-qreceived],[data-qdelete],[data-qdismiss],[data-qhide]');
     if (!el) return;
     const ds = el.dataset;
     if (ds.mc) { const q = qById(ds.mc); const d = draftFor(q); const label = q.spec.options[Number(ds.i)].label; d.selected = d.selected.includes(label) ? d.selected.filter((x) => x !== label) : [...d.selected, label]; renderSide(); }
     else if (ds.rkup || ds.rkdown) { const q = qById(ds.rkup || ds.rkdown); const d = draftFor(q); const i = Number(ds.i); const j = ds.rkup ? i - 1 : i + 1; if (j >= 0 && j < d.order.length) { [d.order[i], d.order[j]] = [d.order[j], d.order[i]]; renderSide(); } }
     else if (ds.rgrec) { const q = qById(ds.rgrec); draftFor(q).value = q.spec.recommended; renderSide(); }
+    else if (ds.tpall) { const q = qById(ds.tpall); const d = draftFor(q); const all = []; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => all.push(`${i + 1}.${j + 1}`))); d.passed = d.passed.length === all.length ? [] : all; renderSide(); }
     else if (ds.qsubmit) submitStructured(qById(ds.qsubmit), draftOf(ds.qsubmit));
     else if (ds.qack) sendAnswer(ds.qack, 'acknowledge', '', null, {});
     else if (ds.qretry) submitPending(ds.qretry);
@@ -1139,6 +1229,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:
   $('#sideIn').addEventListener('change', (e) => {
     const t = e.target;
     if (t.dataset.ck != null && t.dataset.task) { op('toggleCheck', { id: t.dataset.task, index: Number(t.dataset.ck), done: t.checked }).catch((err) => { t.checked = !t.checked; alertError(err); }); return; }
+    if (t.dataset.tp) { const d = draftFor(qById(t.dataset.tp)); const id = t.dataset.id; d.passed = t.checked ? [...new Set([...d.passed, id])] : d.passed.filter((x) => x !== id); renderSide(); return; }
     if (t.dataset.cl) { const q = qById(t.dataset.cl); const d = draftFor(q); const label = q.spec.items[Number(t.dataset.i)].label; d.checked = t.checked ? [...new Set([...d.checked, label])] : d.checked.filter((x) => x !== label); }
     else if (t.dataset.ff) { const d = draftFor(qById(t.dataset.ff)); d.values[t.dataset.name] = t.type === 'checkbox' ? t.checked : t.value; }
   });

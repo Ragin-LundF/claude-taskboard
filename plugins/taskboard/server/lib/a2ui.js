@@ -13,7 +13,7 @@
 const VERSION = '1.0';
 const CATALOG_ID = 'https://github.com/Ragin-LundF/claude-taskboard/catalog/v1';
 const BASIC_CATALOG_IDS = new Set(['https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json']);
-const COMPONENTS = ['Decision', 'Confirm', 'MultiChoice', 'Checklist', 'Form', 'Range', 'DateTime', 'Ranking', 'Info'];
+const COMPONENTS = ['Decision', 'Confirm', 'MultiChoice', 'Checklist', 'Form', 'Range', 'DateTime', 'Ranking', 'Info', 'TestPlan'];
 const FIELD_TYPES = ['text', 'textarea', 'number', 'select', 'boolean'];
 const DATE_MODES = ['date', 'time', 'datetime'];
 
@@ -136,6 +136,25 @@ function validateComponent(c) {
     case 'Info':
       spec = { ...base, text: str(c.text || c.details, 6000, 'text', false) };
       break;
+    case 'TestPlan': {
+      // sections of things the user checks by hand; a flat `items` list becomes one section
+      const raw = Array.isArray(c.sections) && c.sections.length ? c.sections : [{ title: null, items: c.items }];
+      let total = 0;
+      spec = {
+        ...base,
+        sections: arr(raw, 'sections', 1, 12).map((sec, i) => {
+          if (!sec || typeof sec !== 'object') fail(`sections[${i}] must be an object`);
+          const items = arr(sec.items, `sections[${i}].items`, 1, 20).map((o, j) => ({
+            label: labelOf(o, `sections[${i}].items[${j}]`),
+            hint: o && typeof o === 'object' ? str(o.hint || o.description, 600, `sections[${i}].items[${j}].hint`, false) : null,
+          }));
+          total += items.length;
+          return { title: str(sec.title || sec.name, 200, `sections[${i}].title`, false), items };
+        }),
+      };
+      if (total > 60) fail('a test plan can have at most 60 items');
+      break;
+    }
     default:
       fail(`unsupported component ${kind}`);
   }

@@ -132,6 +132,15 @@ review.
 
 ![A card back in review after rework, with the Rework badge and the review findings](docs/screenshots/review-rework.png)
 
+**Test plans.** When you are the reviewer, the agent sends a test plan together with the card:
+short checks grouped by feature, each with the action and the expected result. It appears in the
+card under **User tests** (and in the inbox). Tick what works, leave the rest open, add one comment
+at the end and click **Send test results**. Every round stays in the card with its result. The agent gets
+one line back, e.g. `TEST PLAN: 4 of 6 passed — OPEN: 1.3 …; 2.2 … — comment: …`, finishes the card
+when everything passed, and otherwise fixes the open points and sends a new plan for round 2.
+
+![User tests in a card: round 2 to test, round 1 with 4 of 6 passed, the open points and the comment](docs/screenshots/test-plan.png)
+
 **Agent stopped.** A card in progress shows *working* while the Claude session that started it is
 running. If that session has ended, the card shows *agent stopped* instead, so forgotten cards
 don't look busy forever.

@@ -479,6 +479,86 @@
       ],
       "additionalProperties": false,
       "x-answer": {}
+    },
+    "TestPlan": {
+      "type": "object",
+      "description": "A test plan the user works through by hand: sections of checks, each ticked when it works; one comment for what did not.",
+      "properties": {
+        "component": {
+          "const": "TestPlan"
+        },
+        "id": {
+          "type": "string",
+          "description": "Always \"root\": one component per surface"
+        },
+        "question": {
+          "type": "string",
+          "description": "Title, e.g. \"Please test T-12: Window toolbar\""
+        },
+        "details": {
+          "type": "string",
+          "description": "Setup the user needs first (simple Markdown)"
+        },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "hint": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "required": [
+              "items"
+            ]
+          }
+        }
+      },
+      "required": [
+        "component",
+        "id",
+        "question",
+        "sections"
+      ],
+      "additionalProperties": false,
+      "x-answer": {
+        "passed": [
+          "section.item ids, e.g. 1.2"
+        ],
+        "open": [
+          "ids"
+        ],
+        "total": "number",
+        "comment": "text"
+      }
     }
   },
   "functions": {},
@@ -511,6 +591,9 @@
         },
         {
           "$ref": "#/components/Info"
+        },
+        {
+          "$ref": "#/components/TestPlan"
         }
       ]
     },

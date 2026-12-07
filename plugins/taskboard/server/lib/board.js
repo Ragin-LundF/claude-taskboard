@@ -363,6 +363,19 @@ function structuredAnswer(q, decision, context, comment) {
       ctx = { order };
       break;
     }
+    case 'TestPlan': {
+      // items are numbered "section.item" (1.1, 1.2, 2.1 …) in the order the agent sent them
+      const all = [];
+      (spec.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => all.push({ id: `${i + 1}.${j + 1}`, label: it.label })));
+      const ids = new Set(all.map((x) => x.id));
+      const passed = list(c.passed).filter((x) => ids.has(x));
+      const open = all.filter((x) => !passed.includes(x.id));
+      summary = open.length
+        ? `TEST PLAN: ${passed.length} of ${all.length} passed — OPEN: ${open.map((x) => `${x.id} ${x.label}`).join('; ')}`
+        : `TEST PLAN: all ${all.length} passed`;
+      ctx = { passed, open: open.map((x) => x.id), total: all.length };
+      break;
+    }
     default: throw new Error(`no structured answer for ${q.kind || 'this question'}`);
   }
   const t = (comment || '').trim();
@@ -751,7 +764,7 @@ const ops = {
     if (a.status != null) setStatus(t, normStatus(a.status), who(a), a.unchecked);
     t.updatedAt = now();
     const ck = checklistItems(t.description);
-    return { ...brief(t), checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   start(state, a) {
@@ -768,7 +781,7 @@ const ops = {
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
     setStatus(t, 'done', who(a), a.unchecked);
     const ck = checklistItems(t.description);
-    return { ...brief(t), checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   block(state, a) {

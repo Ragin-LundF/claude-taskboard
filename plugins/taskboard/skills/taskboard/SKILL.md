@@ -43,6 +43,15 @@ by project (the git root of the session).
      tell the fixing agent the card id (it claims it with `board_start`). Then Review again.
    - a finished card turns out to need fixes → reopen it the same way. Never leave a card in
      Finished or Review while fixes are going on; the board marks reopened cards as rework.
+   - **the user reviews or tests** → always send a test plan with the same call:
+     `board_update` `status: "review"`, `testPlan: {sections: [{title, items: [...]}]}`. Each item is
+     one check the user can do and see: the action and the expected result ("Drag from an empty
+     spot. The window moves."), with where to check (light/dark, window sizes) when it matters.
+     Group items by feature, keep it short (usually 3–12 items), no explanations of the code.
+     The result arrives automatically as `TEST PLAN: all 7 passed` or
+     `TEST PLAN: 5 of 7 passed — OPEN: 1.3 …; 2.2 … — comment: …`. All passed → `board_finish`.
+     Open points → `status: "in_progress"` with the open points as `note`, fix them, then Review
+     again with a new test plan covering what changed.
 7. **Finish** — `board_finish` as soon as a card is really done (code written, verified and, if
    there is a review, accepted), with a one-line `note` on the result. Keep the board honest: one
    card in progress per worker.
@@ -103,10 +112,11 @@ by project (the git root of the session).
     | DateTime | a date / time | `mode: date/time/datetime`, `min`, `max` |
     | Ranking | an order | `items[]` |
     | Info | a note, no answer (user acknowledges) | `text` |
+    | TestPlan | things the user tests by hand (usually via `board_update` `testPlan`) | `sections[{title, items[label or {label,hint}]}]` |
 
     `updateComponents` changes an open question, `deleteSurface` withdraws it. Answers arrive like
     other answers, as one line (`SELECTED: …`, `CHECKED: … — NOT CHECKED: …`, `FORM: a=…; b=…`,
-    `VALUE: 25 min`, `DATE: …`, `ORDER: 1. … 2. …`, `ACKNOWLEDGED`). Use `board_answers` with
+    `VALUE: 25 min`, `DATE: …`, `ORDER: 1. … 2. …`, `TEST PLAN: …`, `ACKNOWLEDGED`). Use `board_answers` with
     `format: "a2ui"` only if you need the raw A2UI action messages.
 
 12. **Usage** — `board_usage` reports token usage and API-equivalent cost (today, current 5-hour
