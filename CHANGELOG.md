@@ -2,6 +2,11 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.16.2
+
+- Test plans are named by their own round: the second plan is *round 2*, even when the card went
+  back from review in between.
+
 ## 1.16.1
 
 - **Usage** and the **archive** have their own *This project / All projects* switch. Both follow the

@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.16.1';
+const VERSION = '1.16.2';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -114,9 +114,10 @@ const TOOLS = [
       const t = await node.op('update', agent(rest));
       let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''})`;
       if (plan) {
-        if (!testPlan.title) plan.spec.question = `Please test ${t.id}${t.reworks ? ` (round ${t.reworks + 1})` : ''}: ${t.title}`;
-        else if (t.reworks) plan.spec.question += ` (round ${t.reworks + 1})`;
-        const r = await node.op('askComponent', { project: t.project || project.path, projectName: project.name, externalId: `TEST-${t.id}${t.reworks ? `-r${t.reworks}` : ''}`, kind: 'TestPlan', spec: plan.spec, taskId: t.id, askedBy: testPlan.askedBy || t.assignee || null, askerPid: process.ppid });
+        const round = (t.testRounds != null ? t.testRounds : t.reworks || 0) + 1; // older board servers send no testRounds
+        if (!testPlan.title) plan.spec.question = `Please test ${t.id}${round > 1 ? ` (round ${round})` : ''}: ${t.title}`;
+        else if (round > 1) plan.spec.question += ` (round ${round})`;
+        const r = await node.op('askComponent', { project: t.project || project.path, projectName: project.name, externalId: `TEST-${t.id}${round > 1 ? `-r${round - 1}` : ''}`, kind: 'TestPlan', spec: plan.spec, taskId: t.id, askedBy: testPlan.askedBy || t.assignee || null, askerPid: process.ppid });
         out += `\nTest plan ${r.id} ${r.status === 'answered' ? `already answered → ${r.answer}` : 'is on the board'}; the result arrives automatically.`;
       }
       return out;

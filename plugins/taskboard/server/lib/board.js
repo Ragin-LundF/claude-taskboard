@@ -764,7 +764,9 @@ const ops = {
     if (a.status != null) setStatus(t, normStatus(a.status), who(a), a.unchecked);
     t.updatedAt = now();
     const ck = checklistItems(t.description);
-    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    // test plans already sent for this card, so the next plan is named by its own round (not by review reworks)
+    const testRounds = Object.values(state.questions || {}).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).length;
+    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, testRounds, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   start(state, a) {
