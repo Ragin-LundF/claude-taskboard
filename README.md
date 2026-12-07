@@ -1,12 +1,12 @@
 # Claude Taskboard
 
-**A live, dark-mode kanban board for Claude Code agents.** Agents plan big implementations as
+**A live kanban board of dark glass for Claude Code agents.** Agents plan big implementations as
 cards, split work into subtasks, show who is working on what, ask you questions you answer in the
 browser, and keep an eye on your token usage and plan limits.
 
 It runs **only while Claude Code runs** (plus a short grace period so you can still answer): no daemon, no global server, no account, no npm install.
 
-![Taskboard with tasks in To Do, In Progress, Blocked and Finished](docs/screenshots/board.png)
+![Taskboard: To do, In progress, Review and Blocked, finished cards in the bar at the bottom](docs/screenshots/board.jpg)
 
 ---
 
@@ -26,22 +26,29 @@ It runs **only while Claude Code runs** (plus a short grace period so you can st
 - [Project layout](#project-layout)
 - [License](#license)
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## Features
 
-- **Kanban for agent work**: To do · In progress · Review · Blocked · Finished, live in the browser.
+- **Kanban for agent work**: To do · In progress · Review · Blocked, live in the browser. Finished
+  cards move to a slim bar at the bottom, so the work still to do gets the space. Empty columns
+  shrink to a thin strip.
 - **Plans with subtasks**: big tasks are split into subtasks; parent cards show progress and
   finish automatically.
-- **Who is working on what**: a bar of agents above the board shows who works on which card, who
-  waits for you and whose session has stopped; click an agent to see only their cards.
-- **Card details**: click a card for its formatted description (Markdown with checklists, tables and
+- **Who is working on what**: the agents' avatars in the header show who works, who waits for you
+  and whose session has stopped; click them for details, or click an agent to see only their cards.
+- **Card details**: click a card for a large view with three tabs (Overview, User tests, Activity):
+  its formatted description (Markdown with checklists, tables and
   code), the agent's latest note, subtasks, questions and your decisions, work sessions with tokens,
   and its history. Edit everything right there.
-- **One board for all projects**: tasks are grouped by git repository, with project tabs.
+- **One board for all projects**: tasks are grouped by git repository. The project switcher (`P`)
+  finds a project as you type and keeps pinned and recent projects at the top, however many you have.
 - **Questions you answer in the UI**: agents push open questions with a recommendation and
   options; you click **Accept**, **Reject**, an option, or type an answer. The agent gets it
   automatically.
 - **Fast to use**: answer questions one by one with the keyboard (1–9, A, R, J/K), jump anywhere with
-  the ⌘K command palette, and get a small celebration when you finish a card.
+  the ⌘K command palette, and get a small celebration when you finish a card. A small counter in the
+  header shows cards finished today, the last 7 days and your day streak.
 - **Usage and limits at a glance**: 5-hour and weekly plan limits as rings in the header, plus token usage
   and API-equivalent cost per day, project and model.
 - **Notifications**: a desktop notification (and an optional sound) when an agent asks, waits for
@@ -50,6 +57,8 @@ It runs **only while Claude Code runs** (plus a short grace period so you can st
   subtasks.
 - **Light on tokens**: everything the board shows is worked out locally. The agent tools add about
   1,700 tokens to a session's context, and waiting for answers costs nothing.
+- **Works on small screens**: on a narrow window the columns scroll sideways; on a phone you switch
+  columns with tabs.
 - **Zero setup**: plain Node.js, no dependencies. Works with several Claude Code sessions at once.
 
 ## Install
@@ -97,29 +106,33 @@ then restart your sessions. Newer sessions take the board over from older ones a
    taskboard"*.
 
 3. Watch the board while agents work. Answer questions when the **Inbox** shows a number.
-   When cards are finished, tick them and click **Archive**.
+   Finished cards collect in the bar at the bottom; **Archive** there clears them away.
 
 ## Working with the board
 
 | Action | How |
 |---|---|
-| Filter by project | Project tabs in the header (*All projects* shows everything) |
-| See one agent's cards | Click the agent in the bar above the board (click again for all) |
-| Search | Search field (`/`): title, description, assignee or id (`T-12`) |
+| Switch project | The project button in the header or `P`: type to search, ↑ ↓ and Enter, ☆ pins a project to the top (*All projects* shows everything) |
+| See one agent's cards | Click the avatars in the header, then an agent (click again, or *Only … ✕*, for all) |
+| Filter cards | Filter field (`/`): title, description, assignee or id (`T-12`) |
 | Jump anywhere | ⌘K / Ctrl+K: cards, questions, projects and actions |
-| Open a card | Click it (or Enter when it has focus): details open in the side panel; **Expand** makes it wide |
+| Open a card | Click it (or Enter when it has focus): it opens in a large window with the tabs **Overview**, **User tests** and **Activity**. Esc or a click outside closes it |
 | Edit a card | Double-click it, hover → ✎, or **Edit** in its details (title, status, assignee, Markdown description with preview) |
-| Move a card | Drag it to another column, or change the status in its details |
-| Add a card yourself | **+ Add** in *To do*, or `N` (pick a project tab first) |
-| Archive finished cards | Tick them in *Finished* → **Archive**. **Archive** in the header lists them and can restore them |
+| Move a card | Drag it to another column, or click a status at the top of its details |
+| Finish a card | Drag it onto the **Finished** bar at the bottom (drag it back out to reopen it) |
+| See finished cards | The **Finished** bar shows the latest; ˄ or `D` opens all of them, grouped by day |
+| Add a card yourself | **+** in *To do*, or `N` (pick a project first) |
+| Archive finished cards | **Archive** in the Finished bar (click twice for all), or open the bar, tick cards and click **Archive N**. ⌘K → *Open the archive* lists archived cards and restores them |
 | Delete a card | Hover → ✕ → click again to confirm, or **Delete card** while editing |
-| Answer questions | **Inbox** (`I`): all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
+| Answer questions | **Inbox** (`I`): test plans and questions in their own sections, filtered with *All / Questions / Tests*; all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
 | Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
 | Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
-| Usage and limits | **Usage** (`U`) or the rings in the header |
+| Usage and limits | The rings in the header or `U` |
+| Version | Under the title, with a dot that is green while the board is live; also at the top of ⌘K |
 
-The side panel can be resized by dragging its left edge. Everything here runs in your browser and
-uses no tokens.
+Everything here runs in your browser and uses no tokens.
+
+![Finished cards: the bar at the bottom opened, grouped by day, with checkboxes for the archive](docs/screenshots/finished-dock.jpg)
 
 Cards marked **auto** are mirrored automatically from an agent's own internal task list.
 
@@ -130,16 +143,17 @@ rounds), its details show what has to be fixed, and the timeline records each ro
 never looks finished while fixes are still going on. You can be notified when a card is ready for
 review.
 
-![A card back in review after rework, with the Rework badge and the review findings](docs/screenshots/review-rework.png)
+![Cards back in progress and in review after rework, with the rework badge and the findings](docs/screenshots/review-rework.jpg)
 
 **Test plans.** When you are the reviewer, the agent sends a test plan together with the card:
 short checks grouped by feature, each with the action and the expected result. It appears in the
-card under **User tests** (and in the inbox). Tick what works, leave the rest open, add one comment
-at the end and click **Send test results**. Every round stays in the card with its result. The agent gets
+card under **User tests** (and in the inbox). Mark each point **Pass** or **Open**, add one comment
+at the end and click **Send test results**; points you didn't mark are sent as open. Every round
+stays in the card with its result, one tab per round. The agent gets
 one line back, e.g. `TEST PLAN: 4 of 6 passed — OPEN: 1.3 …; 2.2 … — comment: …`, finishes the card
 when everything passed, and otherwise fixes the open points and sends a new plan for round 2.
 
-![User tests in a card: round 2 to test, round 1 with 4 of 6 passed, the open points and the comment](docs/screenshots/test-plan.png)
+![User tests in a card: round 2 with Pass and Open per point, round 1 with 3 of 4 passed, and the comment](docs/screenshots/test-plan.jpg)
 
 **Agent stopped.** A card in progress shows *working* while the Claude session that started it is
 running. If that session has ended, the card shows *agent stopped* instead, so forgotten cards
@@ -153,7 +167,7 @@ the usage panel.
 Both work without tokens: a `SessionStart` hook writes a tiny local file linking the Claude process
 to its session (`~/.claude/taskboard/sessions/`, kept three weeks) and prints nothing.
 
-![Card details with a formatted description, checklist, subtasks and work sessions](docs/screenshots/card-details.png)
+![Card details: formatted description with checklist and table, facts, work sessions](docs/screenshots/card-details.jpg)
 
 Agents write descriptions in Markdown: headings, **bold**, lists, `- [ ]` checklists, `code`, code
 blocks, tables and links are formatted. The checklist progress shows on the card and in its details.
@@ -163,13 +177,17 @@ are ticked, except the ones the agent names as not met (`unchecked`). While work
 tick an item with `board_update` and `check: [1]` (a few tokens, no need to resend the description).
 You can tick or untick items yourself by clicking them in the card details.
 
-![All projects view](docs/screenshots/all-projects.png)
+![All projects with the project switcher open: pinned, recent and all projects](docs/screenshots/all-projects.jpg)
 
-![Command palette](docs/screenshots/command-palette.png)
+![Command palette](docs/screenshots/command-palette.jpg)
+
+On a phone the board shows one column at a time with tabs to switch:
+
+<img src="docs/screenshots/mobile.jpg" alt="The board on a phone" width="300">
 
 ### Agent avatars
 
-Cards show a circle with the assignee's initials. If the assignee is one of your
+Cards show a square with the assignee's initials. If the assignee is one of your
 [subagents](https://docs.claude.com/en/docs/claude-code/sub-agents) and its definition names an SVG,
 the card shows that picture instead:
 
@@ -182,7 +200,10 @@ avatar: bob.svg
 ```
 
 The path can be absolute, start with `~/`, or be relative to the agent file (also looked up in an
-`avatars/` folder next to it). The board reads agent files from `~/.claude/agents`, from
+`avatars/` folder next to it). If the cards use another name than the agent file (e.g. the agent
+is `code-reviewer` but works as *Walter*), add `displayName: Walter` or `aliases: [Walter, Walt]`.
+SVGs up to 5 MB work. **⌘K → Check agent avatars** lists every agent file with an avatar entry,
+the names it matches, and why an avatar is missing. The board reads agent files from `~/.claude/agents`, from
 `<project>/.claude/agents` of every project on the board, and from installed plugins; a
 project's agent wins over a user agent with the same name. Names match case-insensitively, and
 spaces, `-` and `_` are ignored. The board picks up changes within about 20 seconds.
@@ -197,7 +218,7 @@ Agents push the questions they need answered to the board instead of only asking
 one at a time, or a whole list at once, for example from an `OPEN_QUESTIONS.md` with id,
 description and recommendation.
 
-![Inbox with a waiting agent, typed options and Accept / Reject](docs/screenshots/questions.png)
+![Inbox with a waiting agent, a test plan, typed options and a form](docs/screenshots/questions.jpg)
 
 - **Recommendation** → answer with **Accept** (green) or **Reject** (red), optionally with a
   comment or an alternative.
@@ -236,7 +257,9 @@ Agents are reminded to use the board: when they write a file whose name contains
 *fragen*, and when they end a turn with questions in the chat while the project has open work on
 the board. Run `/kanban-questions [file]` to push questions on demand.
 
-The panel can be resized by dragging its left edge, or switched to **Wide** (two columns).
+The inbox opens as a window of fixed size over the board, so it never takes space from the cards.
+Test plans come first as one row each (**Start testing** opens the card's User tests); questions
+follow in two columns.
 
 ### More answer types (A2UI)
 
@@ -248,7 +271,7 @@ question with its content, and the board renders it. That keeps agent messages a
 a plain question (no layout tokens), and anything outside the catalog is rejected with a clear
 error.
 
-![A2UI answer types: multiple choice, checklist, form, number](docs/screenshots/questions-a2ui.png)
+![A2UI answer types: multiple choice, checklist, number, date, note](docs/screenshots/questions-a2ui.jpg)
 
 | Component | Use for | You answer with |
 |---|---|---|
@@ -287,13 +310,13 @@ The header always shows what is left of your **5-hour** and **weekly** plan limi
 with the time until the reset. A ring turns amber from 75 % used and red from 90 %; hover for the
 details and the pace.
 
-![Compact plan-limit indicator in the header](docs/screenshots/header-limits.png)
+![Compact plan-limit indicator in the header](docs/screenshots/header-limits.jpg)
 
-Click **Usage** for details: % left, reset time and pace ("on track", "ahead of pace",
+Click the rings (or press `U`) for details: % left, reset time and pace ("on track", "ahead of pace",
 "limit reached around 15:40 at this pace"), plus token usage and cost today, over 7 and 30 days,
 per day, per model and for active sessions.
 
-![Usage panel](docs/screenshots/usage.png)
+![Usage panel](docs/screenshots/usage.jpg)
 
 ### Where the plan limits come from
 
@@ -436,6 +459,7 @@ plugins/taskboard/
   commands/                          /kanban, /kanban-questions, /taskboard-limits
   hooks/                             task mirroring, answer delivery, question reminders
   scripts/                           status-line bridge and its setup
+CHANGELOG.md                         what changed in each version
 docs/screenshots/                    images for this README
 ```
 
