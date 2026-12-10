@@ -2,6 +2,15 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.17.0
+
+- **Remove a project** from the board: in the project switcher, hover a project and click the bin
+  icon, or use ⌘K → *Remove … from the board* for the current project. A confirmation shows what
+  goes (open, finished and archived cards, questions) before anything is deleted. Only board data is
+  removed, never files; a project comes back when an agent uses the board there again.
+- The project switcher marks projects whose folder no longer exists (*folder not found*), so old
+  projects are easy to spot.
+
 ## 1.16.2
 
 - Test plans are named by their own round: the second plan is *round 2*, even when the card went

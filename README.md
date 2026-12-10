@@ -113,6 +113,7 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Action | How |
 |---|---|
 | Switch project | The project button in the header or `P`: type to search, ↑ ↓ and Enter, ☆ pins a project to the top (*All projects* shows everything) |
+| Remove an old project | In the project switcher, hover the project and click the bin icon (or ⌘K → *Remove … from the board*). You confirm first; its cards and questions leave the board, your files stay untouched. Projects whose folder is gone are marked *folder not found* |
 | See one agent's cards | Click the avatars in the header, then an agent (click again, or *Only … ✕*, for all) |
 | Filter cards | Filter field (`/`): title, description, assignee or id (`T-12`) |
 | Jump anywhere | ⌘K / Ctrl+K: cards, questions, projects and actions |

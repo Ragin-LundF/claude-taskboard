@@ -817,6 +817,24 @@ const ops = {
     return { removed: id };
   },
 
+  /**
+   * Removes a project from the board: its cards (archived ones too), questions and waiting agents.
+   * Only the board data is deleted, never files. `confirm` must repeat the project path, so a stray call can't remove anything.
+   */
+  removeProject(state, a) {
+    const p = a.project;
+    if (!p || !state.projects[p]) throw new Error('Project not found on the board');
+    if (a.confirm !== p) throw new Error('Removing a project needs a confirmation');
+    const ids = Object.values(state.tasks).filter((t) => t.project === p).map((t) => t.id);
+    for (const id of ids) delete state.tasks[id];
+    const qids = Object.values(state.questions || {}).filter((q) => q.project === p).map((q) => q.id);
+    for (const id of qids) delete state.questions[id];
+    for (const [k, w] of Object.entries(state.waiters || {})) if (w.project === p) delete state.waiters[k];
+    const name = state.projects[p].name;
+    delete state.projects[p];
+    return { removed: p, name, tasks: ids.length, questions: qids.length };
+  },
+
   list(state, a) {
     let tasks = Object.values(state.tasks);
     if (a.project && !a.allProjects) tasks = tasks.filter((t) => t.project === a.project);

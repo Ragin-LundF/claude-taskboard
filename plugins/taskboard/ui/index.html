@@ -512,7 +512,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 #projPop input:focus{border-color:var(--line2)}
 .pl{max-height:min(62vh,480px);overflow-y:auto}
 .pl h6{margin:8px 8px 4px;font:600 11.5px var(--ff);color:var(--fnt)}
-.pr{display:grid;grid-template-columns:12px minmax(0,1fr) auto 28px;gap:10px;align-items:center;padding:7px 6px 7px 10px;border-radius:var(--rs);width:100%;text-align:left;border:0;background:none;color:inherit}
+.pr{display:grid;grid-template-columns:12px minmax(0,1fr) auto 28px 28px;gap:10px;align-items:center;padding:7px 6px 7px 10px;border-radius:var(--rs);width:100%;text-align:left;border:0;background:none;color:inherit}
 .pr:hover,.pr.act{background:var(--hi)}
 .pr .sw{width:12px;height:12px;border-radius:3px}
 .pr b{font-weight:560;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -522,6 +522,16 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .pr .star{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--fnt);border:0;background:none;font-size:15px}
 .pr .star.on{color:#ffd166}
 .pr .star:hover{background:var(--hi)}
+.pr .rm{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--fnt);opacity:0;transition:opacity .15s}
+.pr:hover .rm,.pr.act .rm,.pr .rm:focus{opacity:1}
+.pr .rm:hover{background:color-mix(in srgb,var(--block) 22%,transparent);color:#ffb3bb}
+.pr .miss{font-size:11px;font-weight:500;color:var(--doing);margin-left:6px}
+.btn.danger{background:var(--block);color:#fff;font-weight:600}
+.btn.danger:hover:not(:disabled){background:#ff8592}
+.side.small{width:min(560px,calc(100vw - 24px));height:auto;max-height:calc(100vh - 24px)}
+.rmp{display:grid;gap:12px;font-size:14px}
+.rmp ul{margin:0;padding-left:20px;display:grid;gap:3px}
+.rmp code{font:12.5px var(--fm);background:var(--hi);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
 #crewPop{width:min(380px,calc(100vw - 20px));display:none;gap:6px;max-height:70vh;overflow-y:auto}
 #crewPop.open{display:grid}
 .pod{display:flex;align-items:center;gap:10px;padding:7px 10px 7px 7px;border-radius:var(--rs);background:var(--raise);border:1px solid transparent;text-align:left;width:100%}
@@ -569,7 +579,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.16.2';
+  const UI_VERSION = '1.17.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -804,13 +814,13 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
     const f = filter.trim().toLowerCase();
     const row = (p) => {
       const v = state.projects[p]; const st = projStats(p); const pinned = pins().includes(p);
-      return `<button class="pr" role="option" data-proj="${esc(p)}" title="${esc(p)}"><i class="sw" style="background:${colorFor(p)}"></i><span><b>${esc(v.name)}</b><span class="mb">${st.by.map((n, i) => (n ? `<i style="flex:${n};background:var(${['--todo', '--doing', '--rev', '--block'][i]})"></i>` : '')).join('') || '<i style="flex:1;background:var(--hi)"></i>'}</span></span><span class="c">${st.wait ? `<span class="cnt" title="${st.wait} open question${st.wait > 1 ? 's' : ''}">${st.wait}</span>` : st.open + ' open'}</span><span class="star${pinned ? ' on' : ''}" data-pin="${esc(p)}" role="button" title="${pinned ? 'Unpin' : 'Pin to the top'}">${pinned ? '★' : '☆'}</span></button>`;
+      return `<button class="pr" role="option" data-proj="${esc(p)}" title="${esc(p)}"><i class="sw" style="background:${colorFor(p)}"></i><span><b>${esc(v.name)}${v.missing ? ' <span class="miss" title="This folder no longer exists">folder not found</span>' : ''}</b><span class="mb">${st.by.map((n, i) => (n ? `<i style="flex:${n};background:var(${['--todo', '--doing', '--rev', '--block'][i]})"></i>` : '')).join('') || '<i style="flex:1;background:var(--hi)"></i>'}</span></span><span class="c">${st.wait ? `<span class="cnt" title="${st.wait} open question${st.wait > 1 ? 's' : ''}">${st.wait}</span>` : st.open + ' open'}</span><span class="star${pinned ? ' on' : ''}" data-pin="${esc(p)}" role="button" title="${pinned ? 'Unpin' : 'Pin to the top'}">${pinned ? '★' : '☆'}</span><span class="rm" data-rmproj="${esc(p)}" role="button" title="Remove ${esc(v.name)} from the board" aria-label="Remove ${esc(v.name)} from the board"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg></span></button>`;
     };
     const all = Object.keys(state.projects).sort((a, b) => state.projects[a].name.localeCompare(state.projects[b].name));
     if (f) { const m = all.filter((p) => (p + ' ' + state.projects[p].name).toLowerCase().includes(f)); return m.length ? m.map(row).join('') : '<div class="empty" style="margin:6px">No project matches</div>'; }
     const pn = pins(); const rc = recents().filter((p) => !pn.includes(p)).slice(0, 3);
     const allOpen = state.tasks.filter((t) => !t.archived && t.status !== 'done').length;
-    return `<button class="pr" data-proj="__all"><i class="sw" style="background:conic-gradient(var(--todo),var(--rev),var(--doing),var(--done))"></i><span><b>All projects</b></span><span class="c">${allOpen} open</span><span></span></button>`
+    return `<button class="pr" data-proj="__all"><i class="sw" style="background:conic-gradient(var(--todo),var(--rev),var(--doing),var(--done))"></i><span><b>All projects</b></span><span class="c">${allOpen} open</span><span></span><span></span></button>`
       + (pn.length ? `<h6>Pinned</h6>${pn.map(row).join('')}` : '') + (rc.length ? `<h6>Recent</h6>${rc.map(row).join('')}` : '') + `<h6>All ${all.length}</h6>${all.map(row).join('')}`;
   }
   let projIdx = 0;
@@ -843,7 +853,10 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       <div class="wk"><b>${streak}</b><small>day streak</small></div><div class="wk"><b>${rev}</b><small>to review</small></div>`;
   }
   function renderHeader() {
-    if (loaded && S.project !== '__all' && !state.projects[S.project]) S.project = '__all';
+    if (loaded && S.project !== '__all' && !state.projects[S.project]) {
+      S.project = '__all'; store.set('project', '__all');
+      const u = new URL(location.href); if (u.searchParams.has('project')) { u.searchParams.delete('project'); history.replaceState(null, '', u); }
+    }
     const pv = state.projects[S.project];
     $('#projName').textContent = pv ? pv.name : 'All projects';
     $('#projSw').style.background = pv ? colorFor(S.project) : 'conic-gradient(var(--todo),var(--rev),var(--doing),var(--done))';
@@ -1350,16 +1363,39 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       <div class="unote" style="margin-top:auto">${total} archived card${total === 1 ? '' : 's'} in total · read from <code>${esc(sv.boardFile || '?')}</code> by board server PID ${esc(sv.pid || '?')} (user ${esc(sv.user || '?')})</div></div>`;
   }
 
+  /** Confirmation before a project leaves the board. Shows what goes, and that files stay untouched. */
+  function rmProjectHtml() {
+    const p = S.rmProj; const v = state.projects[p];
+    if (!v) { S.side = null; return ''; }
+    const ts = state.tasks.filter((t) => t.project === p);
+    const open = ts.filter((t) => !t.archived && t.status !== 'done').length;
+    const fin = ts.filter((t) => !t.archived && t.status === 'done').length;
+    const arch = ts.filter((t) => t.archived).length;
+    const qs = (state.questions || []).filter((q) => q.project === p);
+    const openQ = qs.filter((q) => q.status === 'open').length;
+    const busy = [...new Set([...ts.filter((t) => !t.archived && t.status === 'in_progress' && t.assignee && t.agentAlive !== false).map((t) => t.assignee), ...(state.waiters || []).filter((w) => w.project === p).map((w) => w.askedBy || 'An agent')])].map((name) => ({ name }));
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+    return `<div class="sh"><h2>Remove project</h2><span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="sb rmp">
+      <div>Remove <b>${esc(v.name)}</b> from the board?<div style="margin-top:4px"><code>${esc(p)}</code>${v.missing ? ' <span class="miss">this folder no longer exists</span>' : ''}</div></div>
+      ${ts.length || qs.length ? `<div>This deletes from the board:<ul>${open ? `<li>${n(open, 'open card', 'open cards')}</li>` : ''}${fin ? `<li>${n(fin, 'finished card', 'finished cards')}</li>` : ''}${arch ? `<li>${n(arch, 'archived card', 'archived cards')}</li>` : ''}${qs.length ? `<li>${n(qs.length, 'question', 'questions')}${openQ ? ` (${openQ} still open)` : ''}</li>` : ''}</ul></div>` : '<div>The project has no cards and no questions.</div>'}
+      <div class="muted">Your code and files are not touched. Removed cards and questions can't be restored.</div>
+      ${busy.length ? `<div class="box note" style="--pc:var(--doing)">${esc(busy.map((a) => a.name).join(', '))} ${busy.length > 1 ? 'are' : 'is'} active in this project. The project comes back as soon as an agent uses the board there again.</div>` : ''}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="btn" data-close>Cancel</button><button class="btn danger" data-rmgo="${esc(p)}">Remove project</button></div>
+    </div>`;
+  }
+  function askRemoveProject(p) { if (!state.projects[p]) return; closePops(); S.rmProj = p; S.side = 'rmproject'; render(); setTimeout(() => { const b = $('[data-rmgo]'); if (b) b.focus(); }, 30); }
+
   // ---------------------------------------------------------------- modal (card, inbox, usage, archive, avatars)
   function renderSide() {
     const on = !!S.side && (S.side !== 'detail' || !!taskById(S.sel));
     if (!on) S.side = null;
-    $('#side').classList.toggle('on', on); $('#scrim').classList.toggle('on', on);
+    $('#side').classList.toggle('on', on); $('#scrim').classList.toggle('on', on); $('#side').classList.toggle('small', S.side === 'rmproject');
     if (!on) { $('#sideIn').innerHTML = ''; renderSide.last = null; return; }
     const sb = $('#sideIn .sb'); const top = sb ? sb.scrollTop : 0; const prev = renderSide.last;
     const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.qtext;
     const fe = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ff ? { q: document.activeElement.dataset.ff, name: document.activeElement.dataset.name, pos: document.activeElement.selectionStart } : null;
-    $('#sideIn').innerHTML = { inbox: inboxHtml, detail: detailHtml, usage: usageHtml, archive: archiveHtml, avatars: avatarsHtml }[S.side]();
+    $('#sideIn').innerHTML = { inbox: inboxHtml, detail: detailHtml, usage: usageHtml, archive: archiveHtml, avatars: avatarsHtml, rmproject: rmProjectHtml }[S.side]();
     const key = S.side + ':' + (S.sel || '') + ':' + (S.side === 'detail' ? S.dtab : S.ifilter);
     if (prev === key && $('#sideIn .sb')) $('#sideIn .sb').scrollTop = top;
     renderSide.last = key;
@@ -1425,9 +1461,19 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
   document.addEventListener('click', (e) => {
     const tgt = e.target;
     if (!tgt.closest('#notifyPop,#bellBtn,#projPop,#projBtn,#crewPop,#crew')) closePops();
-    const el = tgt.closest('[data-pin],[data-proj],[data-agent],[data-sel],[data-close],[data-mode],[data-step],[data-editd],[data-pv],[data-save],[data-restore],[data-src],[data-check],[data-edit],[data-del],[data-openq],[data-lane],[data-scope],[data-dtab],[data-setst],[data-round],[data-ifilter],[data-texp],[data-seltests],#addBtn,#inboxBtn,#rings,#moreBtn,#acceptAll,#histToggle,#projBtn,#crew,#dockBtn,#dockAll,#dockArch,#archOpen,.card,.mini,#ver');
+    const el = tgt.closest('[data-rmproj],[data-rmgo],[data-pin],[data-proj],[data-agent],[data-sel],[data-close],[data-mode],[data-step],[data-editd],[data-pv],[data-save],[data-restore],[data-src],[data-check],[data-edit],[data-del],[data-openq],[data-lane],[data-scope],[data-dtab],[data-setst],[data-round],[data-ifilter],[data-texp],[data-seltests],#addBtn,#inboxBtn,#rings,#moreBtn,#acceptAll,#histToggle,#projBtn,#crew,#dockBtn,#dockAll,#dockArch,#archOpen,.card,.mini,#ver');
     if (!el) return;
     const ds = el.dataset;
+    if (ds.rmproj) { e.preventDefault(); e.stopPropagation(); askRemoveProject(ds.rmproj); return; }
+    if (ds.rmgo) {
+      const p = ds.rmgo; const wasCurrent = S.project === p; el.disabled = true;
+      op('removeProject', { project: p, confirm: p }).then((r) => {
+        toast(`${r.name} removed from the board (${r.tasks} card${r.tasks === 1 ? '' : 's'}, ${r.questions} question${r.questions === 1 ? '' : 's'})`, 'ok');
+        S.side = null; S.rmProj = null; store.set('pins', JSON.stringify(pins().filter((x) => x !== p))); store.set('recent', JSON.stringify(recents().filter((x) => x !== p)));
+        if (wasCurrent && S.project !== '__all') setProject('__all'); else render();
+      }).catch((err) => { el.disabled = false; alertError(err); });
+      return;
+    }
     if (ds.pin) { e.preventDefault(); e.stopPropagation(); const l = pins(); store.set('pins', JSON.stringify(l.includes(ds.pin) ? l.filter((x) => x !== ds.pin) : [...l, ds.pin])); $('#projList').innerHTML = projRows($('#projQ').value); projHi(); $('#projQ').focus(); return; }
     if (ds.proj != null) { setProject(ds.proj); return; }
     if (ds.agent != null) { S.agent = S.agent === ds.agent ? null : ds.agent; $('#crewPop').classList.remove('open'); render(); return; }
@@ -1629,6 +1675,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
       ['Notification settings', '', () => { $('#notifyPop').classList.add('open'); placePop($('#notifyPop'), $('#bellBtn'), true); }],
       ['Check agent avatars', '', () => openSide('avatars')],
       ['Show all projects', '', () => setProject('__all')],
+      ...(state.projects[S.project] ? [[`Remove ${state.projects[S.project].name} from the board…`, '', () => askRemoveProject(S.project)]] : []),
       ...Object.entries(state.projects).map(([p, v]) => [`Go to ${v.name}`, 'project', () => setProject(p)]),
       ...openQuestions().map((q) => [`${q.id} ${q.question}`, q.kind === 'TestPlan' ? 'test plan' : 'question', () => { if (q.kind === 'TestPlan' && q.taskId && taskById(q.taskId)) { openSide('detail', q.taskId, 'tests'); return; } S.ifilter = 'all'; S.inboxMode = 'focus'; store.set('inboxMode', 'focus'); S.focusIdx = openQuestions().indexOf(q); openSide('inbox'); }]),
       ...state.tasks.filter((t) => !t.archived).map((t) => [`${t.id} ${t.title}`, STATUS[t.status].label.toLowerCase(), () => { if (!inProject(t.project)) setProject(t.project); openSide('detail', t.id); }]),

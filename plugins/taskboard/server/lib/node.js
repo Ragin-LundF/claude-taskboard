@@ -293,10 +293,21 @@ class BoardNode {
     return true;
   }
 
+  /** Projects with a flag when their folder is gone (checked at most once a minute per project). */
+  projectsView() {
+    const out = {}; const now = Date.now(); this.dirCache = this.dirCache || new Map();
+    for (const [p, v] of Object.entries(this.state.projects)) {
+      let c = this.dirCache.get(p);
+      if (!c || now - c.at > 60000) { let ok = true; try { ok = !path.isAbsolute(p) || fs.existsSync(p); } catch { ok = true; } c = { ok, at: now }; this.dirCache.set(p, c); }
+      out[p] = c.ok ? v : { ...v, missing: true };
+    }
+    return out;
+  }
+
   publicState() {
     const d = this.derived || { alive: {}, usage: {} };
     const tilde = (x) => String(x).replace(os.homedir(), '~');
-    return { serverVersion: VERSION, server: { pid: process.pid, home: tilde(HOME), boardFile: tilde(BOARD_FILE), user: os.userInfo().username, startedAt: this.startedAt || null }, rev: this.state.rev, projects: this.state.projects,
+    return { serverVersion: VERSION, server: { pid: process.pid, home: tilde(HOME), boardFile: tilde(BOARD_FILE), user: os.userInfo().username, startedAt: this.startedAt || null }, rev: this.state.rev, projects: this.projectsView(),
       tasks: Object.values(this.state.tasks).map(({ work, ...t }) => ({ ...t, agentAlive: d.alive[t.id] ?? null, usage: d.usage[t.id] || null,
         work: Array.isArray(work) ? work.map((w, i) => ({ name: w.name || null, from: w.from, to: w.to, tokens: ((d.usage[t.id] || {}).periods || {})[i] || 0 })) : [] })), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
