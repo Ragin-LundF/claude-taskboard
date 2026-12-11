@@ -71,6 +71,9 @@ function createTask(state, a) {
     finishedAt: status === 'done' ? now() : null,
   };
   state.tasks[id] = t;
+  t.statusSince = t.createdAt;
+  if (a.spec) t.spec = cleanSpec(a.spec, t.project);
+  if (a.dependsOn) { const d = cleanDeps(state, t, a.dependsOn); if (d) t.dependsOn = d; }
   if (a.agentPid || a.session) trackWork(t, who(a));
   return t;
 }
@@ -147,6 +150,13 @@ function setStatus(t, status, w, unchecked) {
     t.status = status;
     t.finishedAt = status === 'done' ? now() : null;
     t.updatedAt = now();
+    t.statusSince = now();
+    // entering review: remember the card's files, so the next review sees what changed since
+    if (status === 'review') {
+      t.reviews = Array.isArray(t.reviews) ? t.reviews : [];
+      t.reviews.push({ at: now(), by: t.assignee || null, files: Object.fromEntries((t.files || []).map((f) => [f.path, f.hash])) });
+      if (t.reviews.length > 10) t.reviews.splice(0, t.reviews.length - 10);
+    }
   }
   trackWork(t, w);
 }
@@ -187,6 +197,143 @@ function effectiveLimits(state) {
 
 function brief(t) {
   return { id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId };
+}
+
+
+// ---- 1.18: spec links, dependencies, traces (files, tests), review rounds, findings, messages
+
+/** Spec link relative to the project ("docs/spec.md#heading"); absolute paths inside the project are made relative. */
+function cleanSpec(v, project) {
+  let s = str(v, 300).trim();
+  if (!s) return null;
+  if (project && s.startsWith(project.replace(/[\\/]+$/, '') + '/')) s = s.slice(project.replace(/[\\/]+$/, '').length + 1);
+  const file = s.split('#')[0];
+  if (/^[a-z]+:\/\//i.test(s) || file.startsWith('/') || /^[a-z]:/i.test(file) || file.split(/[\\/]/).includes('..')) throw new Error('spec must be a path inside the project, e.g. docs/spec.md#section');
+  return s;
+}
+function cleanDeps(state, t, list) {
+  const ids = [];
+  for (const x of Array.isArray(list) ? list : list == null || list === '' ? [] : [list]) {
+    if (x == null || x === '') continue;
+    const id = resolveId(state, x);
+    if (id === t.id) continue;
+    if (state.tasks[id].project !== t.project) throw new Error(`${id} belongs to another project`);
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids.length ? ids.slice(0, 20) : undefined;
+}
+function openDeps(state, t) { return (t.dependsOn || []).filter((id) => state.tasks[id] && state.tasks[id].status !== 'done'); }
+function relPath(project, file) {
+  let f = String(file || '').replace(/\\/g, '/');
+  const root = String(project || '').replace(/\\/g, '/').replace(/\/+$/, '');
+  if (root && f.startsWith(root + '/')) f = f.slice(root.length + 1);
+  else if (f.startsWith('/') || /^[a-z]:/i.test(f)) return null; // outside the project
+  return f.split('/').includes('..') ? null : f.slice(0, 300);
+}
+const SEVERITIES = ['high', 'medium', 'low'];
+function addFindings(t, list, by, round) {
+  t.findings = Array.isArray(t.findings) ? t.findings : [];
+  let n = t.findings.reduce((m, f) => Math.max(m, Number(String(f.id).slice(1)) || 0), 0);
+  const added = [];
+  for (const raw of (Array.isArray(list) ? list : [list]).slice(0, 30)) {
+    const f = typeof raw === 'string' ? { text: raw } : raw || {};
+    const text = str(f.text, 600).trim();
+    if (!text) continue;
+    const sev = String(f.severity || '').toLowerCase();
+    const item = { id: `F${++n}`, text, file: str(f.file, 300).trim() || null, line: Number(f.line) || null, severity: SEVERITIES.includes(sev) ? sev : 'medium', by: str(by, 80) || null, at: now(), round: round || 1, fixed: false, fixedAt: null, fixedBy: null };
+    t.findings.push(item); added.push(item.id);
+  }
+  if (t.findings.length > 100) t.findings.splice(0, t.findings.length - 100);
+  return added;
+}
+function setFixed(t, ids, by, value = true) {
+  const want = new Set((Array.isArray(ids) ? ids : [ids]).map((x) => String(x).trim().toUpperCase()));
+  const hit = [];
+  for (const f of t.findings || []) if (want.has(f.id)) { f.fixed = !!value; f.fixedAt = value ? now() : null; f.fixedBy = value ? str(by, 80) || null : null; hit.push(f.id); }
+  return hit;
+}
+const reviewRound = (t) => (t.reviews || []).length || 1;
+/** Files of the card changed since the last review round (all card files before the first review). */
+function changedSinceReview(t) {
+  const files = t.files || [];
+  const list = t.reviews || [];
+  // while in review, the newest snapshot is this round itself: compare with the round before
+  const last = t.status === 'review' ? list[list.length - 2] : list[list.length - 1];
+  if (!last) return { first: true, since: null, files: files.map((f) => f.path) };
+  return { first: false, since: last.at, files: files.filter((f) => last.files[f.path] !== f.hash).map((f) => f.path) };
+}
+/** Questions linked to the card that were answered after its work began (and before it was finished). */
+function scopeChanges(state, t) {
+  const start = (t.work || [])[0] && (t.work || [])[0].from;
+  if (!start) return [];
+  return Object.values(state.questions || {}).filter((q) => q.taskId === t.id && q.answeredAt && q.answeredAt > start && (!t.finishedAt || q.answeredAt < t.finishedAt) && q.kind !== 'TestPlan' && !q.dismissed);
+}
+/** Process ids an agent worked under in a project (to deliver messages to its session). */
+function agentPids(state, project, name) {
+  const n = String(name || '').toLowerCase(); const pids = new Set();
+  for (const t of Object.values(state.tasks)) {
+    if (t.project !== project) continue;
+    for (const w of t.work || []) if (w.pid && String(w.name || t.assignee || '').toLowerCase() === n) pids.add(w.pid);
+  }
+  return pids;
+}
+/** Is a message / pause for this agent meant for the calling session (process ids of the caller)? */
+function reachesCaller(state, m, a) {
+  const pids = new Set((a.pids || []).map(Number).filter(Boolean));
+  const live = a.livePids ? new Set(a.livePids.map(Number)) : null;
+  const sameProject = a.project && m.project === a.project;
+  if (a.agentType && m.to && String(a.agentType).toLowerCase() !== String(m.to).toLowerCase()) return false;
+  const target = [...agentPids(state, m.project, m.to)];
+  if (!target.length || !pids.size) return sameProject;
+  if (target.some((p) => pids.has(p))) return true;
+  // the agent's processes are all gone (restart): any session of the project takes it
+  return sameProject && live != null && !target.some((p) => live.has(p));
+}
+function pushMessage(state, m) {
+  state.messages = Array.isArray(state.messages) ? state.messages : [];
+  state.nextMid = state.nextMid || 1;
+  const msg = { id: `M-${state.nextMid++}`, kind: m.kind || 'message', project: m.project, to: str(m.to, 80) || null, taskId: m.taskId || null, text: str(m.text, 500).trim(), at: now(), delivered: false, deliveredAt: null };
+  state.messages.push(msg);
+  // keep all undelivered, and the latest 100 delivered
+  const done = state.messages.filter((x) => x.delivered);
+  if (done.length > 100) { const drop = new Set(done.slice(0, done.length - 100).map((x) => x.id)); state.messages = state.messages.filter((x) => !drop.has(x.id)); }
+  return msg;
+}
+function messageText(m) {
+  if (m.kind === 'pause') return m.text;
+  if (m.kind === 'budget') return m.text;
+  return `Message from the user${m.to ? ` to ${m.to}` : ''}${m.taskId ? ` (${m.taskId})` : ''}: ${m.text}`;
+}
+/** Decision log of a project as Markdown (also written to DECISIONS.md on request). */
+function decisionsMarkdown(state, project) {
+  const qs = Object.values(state.questions || {}).filter((q) => q.project === project && q.status === 'answered' && !q.hidden && q.kind !== 'TestPlan')
+    .sort((a, b) => String(b.answeredAt).localeCompare(String(a.answeredAt)));
+  const name = (state.projects[project] || {}).name || project;
+  const lines = ['<!-- taskboard decisions -->', `# Decisions: ${name}`, '', `Answered questions from the Taskboard, newest first (${qs.length}).`, ''];
+  for (const q of qs) {
+    const t = q.taskId && state.tasks[q.taskId];
+    lines.push(`## ${q.question.replace(/\n/g, ' ')}`, '', `- **Answer:** ${String(q.answer || '').replace(/\n/g, ' ')}`, `- **Asked by:** ${q.askedBy || 'agent'}${t ? ` · **Card:** ${t.id} ${t.title}` : ''}`, `- **Date:** ${String(q.answeredAt).slice(0, 16).replace('T', ' ')}`, '');
+  }
+  return lines.join('\n');
+}
+
+/** Start a card and tell the agent what it needs: spec link, open dependencies, and where the last session stopped. */
+function startCard(state, t, a) {
+  const hadWork = (t.work || []).length > 0;
+  const prevNote = t.note;
+  if (a.assignee) t.assignee = str(a.assignee, 80).trim();
+  if (a.note !== undefined) t.note = str(a.note, 1000) || null;
+  setStatus(t, 'in_progress', who(a));
+  t.archived = false;
+  const out = { ...brief(t), spec: t.spec || null, waitsFor: openDeps(state, t) };
+  if (hadWork) {
+    const open = checklistItems(t.description).map((x, i) => (x.done ? null : i + 1)).filter(Boolean);
+    const files = (t.files || []).slice(-10).map((f) => f.path.split('/').pop());
+    out.handover = { note: prevNote || null, open, files, moreFiles: Math.max(0, (t.files || []).length - 10), findings: (t.findings || []).filter((f) => !f.fixed).map((f) => f.id) };
+  }
+  const ck = checklistItems(t.description);
+  if (ck.length) out.checklist = { done: ck.filter((x) => x.done).length, total: ck.length };
+  return out;
 }
 
 function planNodes(state, nodes, base, parentId, out) {
@@ -403,6 +550,7 @@ function questionFields(a) {
     details: str(a.details || (a.question && a.description && a.description !== a.question ? a.description : ''), 4000) || null,
     recommendation: str(a.recommendation, 2000).trim() || null,
     options: Array.isArray(a.options) ? a.options.map(normOption).filter(Boolean).slice(0, 10) : [],
+    blocking: !!a.blocking,
   };
 }
 
@@ -585,6 +733,14 @@ const ops = {
         status: 'answered', decision, comment: text || null, chosenOption: null, answer: r.summary, answerContext: r.context,
         dismissed: false, answeredAt: now(), delivered: false, deliveredAt: null,
       });
+      // open points of a user test become findings on the card (once per test plan)
+      const t = q.kind === 'TestPlan' && q.taskId && state.tasks[q.taskId];
+      if (t && !q.findingsAdded && (r.context.open || []).length) {
+        const labels = {}; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => { labels[`${i + 1}.${j + 1}`] = it.label; }));
+        const round = Object.values(state.questions).filter((x) => x.taskId === t.id && x.kind === 'TestPlan' && !x.hidden).length;
+        addFindings(t, r.context.open.map((id, i) => ({ text: `${id} ${labels[id] || ''}`.trim() + (i === 0 && r.context.comment ? ` (comment: ${r.context.comment})` : ''), severity: 'medium' })), 'user test', round);
+        q.findingsAdded = true;
+      }
       return qBrief(q);
     }
     if (decision === 'answer' && !text) throw new Error('answer text is required');
@@ -662,7 +818,8 @@ const ops = {
       if (q.status === 'answered' && !q.delivered) answered++;
       else if (q.status === 'open') open++;
     }
-    return { answered, open };
+    const messages = (state.messages || []).filter((m) => !m.delivered && reachesCaller(state, m, a)).length;
+    return { answered, open, messages };
   },
 
   waitStart(state, a) {
@@ -728,7 +885,13 @@ const ops = {
       deliver(state, q);
       out.push(qBrief(q));
     }
-    return { answers: out };
+    const msgs = [];
+    for (const m of state.messages || []) {
+      if (m.delivered || !reachesCaller(state, m, a)) continue;
+      m.delivered = true; m.deliveredAt = now();
+      msgs.push({ id: m.id, kind: m.kind, text: messageText(m) });
+    }
+    return { answers: out, messages: msgs };
   },
 
   add(state, a) {
@@ -761,21 +924,26 @@ const ops = {
       if (a.check != null) t.description = setChecks(t.description, matchItems(items, a.check), true);
       if (a.uncheck != null) t.description = setChecks(t.description, matchItems(items, a.uncheck), false);
     }
+    if (a.spec !== undefined) { const v = cleanSpec(a.spec, t.project); if (v) t.spec = v; else delete t.spec; }
+    if (a.dependsOn !== undefined) { const d = cleanDeps(state, t, a.dependsOn); if (d) t.dependsOn = d; else delete t.dependsOn; }
+    if (a.budget !== undefined) {
+      const b = Math.round(Number(a.budget) || 0);
+      if (b > 0) { t.budget = b; if (!((t.usage || {}).tokens >= b)) t.budgetWarned = false; } else { delete t.budget; delete t.budgetWarned; }
+    }
+    let addedFindings = [];
+    if (a.findings != null) addedFindings = addFindings(t, a.findings, a.by || (a.agentPid ? 'agent' : 'user'), reviewRound(t));
+    if (a.fixed != null) setFixed(t, a.fixed, a.by || (a.agentPid ? t.assignee : 'user'), true);
     if (a.status != null) setStatus(t, normStatus(a.status), who(a), a.unchecked);
     t.updatedAt = now();
     const ck = checklistItems(t.description);
     // test plans already sent for this card, so the next plan is named by its own round (not by review reworks)
     const testRounds = Object.values(state.questions || {}).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).length;
-    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, testRounds, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, testRounds, addedFindings, openFindings: (t.findings || []).filter((f) => !f.fixed).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   start(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
-    if (a.assignee) t.assignee = str(a.assignee, 80).trim();
-    if (a.note !== undefined) t.note = str(a.note, 1000) || null;
-    setStatus(t, 'in_progress', who(a));
-    t.archived = false;
-    return brief(t);
+    return startCard(state, t, a);
   },
 
   finish(state, a) {
@@ -783,7 +951,15 @@ const ops = {
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
     setStatus(t, 'done', who(a), a.unchecked);
     const ck = checklistItems(t.description);
-    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    const out = { ...brief(t), project: t.project, reworks: (t.reworks || []).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    if (a.next) {
+      // the next card to do in this project: board order (by number), no open dependencies, mine or unassigned first
+      const n = (x) => Number(String(x.id).slice(2)) || 0;
+      const cands = Object.values(state.tasks).filter((x) => x.project === t.project && x.status === 'todo' && !x.archived && !childrenOf(state, x.id).length && !openDeps(state, x).length).sort((x, y) => n(x) - n(y));
+      const next = cands.find((x) => !x.assignee || x.assignee === t.assignee) || null;
+      out.next = next ? startCard(state, next, { ...a, assignee: t.assignee || a.assignee, note: undefined }) : null;
+    }
+    return out;
   },
 
   block(state, a) {
@@ -833,6 +1009,135 @@ const ops = {
     const name = state.projects[p].name;
     delete state.projects[p];
     return { removed: p, name, tasks: ids.length, questions: qids.length };
+  },
+
+  /** Hook: files an agent edited while a card was in progress (matched by process id, else the only card in progress). */
+  touchFiles(state, a) {
+    const pids = new Set((a.pids || []).map(Number).filter(Boolean));
+    const prog = Object.values(state.tasks).filter((t) => t.project === a.project && t.status === 'in_progress' && !t.archived);
+    let cards = prog.filter((t) => { const w = (t.work || [])[(t.work || []).length - 1]; return w && !w.to && w.pid && pids.has(w.pid); });
+    if (!cards.length && prog.length === 1) cards = prog;
+    if (!cards.length) return { __noChange: true, cards: [] };
+    for (const t of cards) {
+      t.files = Array.isArray(t.files) ? t.files : [];
+      for (const f of (a.files || []).slice(0, 20)) {
+        const rel = relPath(a.project, f.path);
+        if (!rel) continue;
+        const i = t.files.findIndex((x) => x.path === rel);
+        if (i >= 0) t.files.splice(i, 1);
+        t.files.push({ path: rel, at: now(), hash: str(f.hash, 64) || null });
+      }
+      if (t.files.length > 200) t.files.splice(0, t.files.length - 200);
+    }
+    return { cards: cards.map((t) => t.id) };
+  },
+
+  /** Hook: the last test run of the card in progress. */
+  testResult(state, a) {
+    const pids = new Set((a.pids || []).map(Number).filter(Boolean));
+    const prog = Object.values(state.tasks).filter((t) => t.project === a.project && t.status === 'in_progress' && !t.archived);
+    let cards = prog.filter((t) => { const w = (t.work || [])[(t.work || []).length - 1]; return w && !w.to && w.pid && pids.has(w.pid); });
+    if (!cards.length && prog.length === 1) cards = prog;
+    if (!cards.length) return { __noChange: true, cards: [] };
+    for (const t of cards) t.tests = { ok: !!a.ok, cmd: str(a.cmd, 120), summary: str(a.summary, 120) || null, at: now() };
+    return { cards: cards.map((t) => t.id) };
+  },
+
+  /** User or agent ticks a finding as fixed (or not). */
+  toggleFinding(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    const hit = setFixed(t, [a.finding], a.by || 'user', a.fixed !== false);
+    if (!hit.length) throw new Error(`Finding ${a.finding} not found on ${t.id}`);
+    t.updatedAt = now();
+    return { id: t.id, finding: hit[0], fixed: a.fixed !== false };
+  },
+
+  /** Read-only: what a reviewer needs in one go. */
+  reviewInfo(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    const ck = checklistItems(t.description);
+    return { ...brief(t), spec: t.spec || null, checklist: ck.map((x, i) => ({ n: i + 1, done: x.done, text: x.text })), findings: (t.findings || []).filter((f) => !f.fixed), changed: changedSinceReview(t), round: (t.reviews || []).length, tests: t.tests || null,
+      scope: scopeChanges(state, t).map((q) => ({ id: q.id, question: q.question, answer: q.answer })), waitsFor: openDeps(state, t) };
+  },
+
+  /** Read-only: the project's decision log as Markdown. */
+  decisions(state, a) {
+    if (!state.projects[a.project]) throw new Error('Project not found on the board');
+    return { markdown: decisionsMarkdown(state, a.project) };
+  },
+
+  /** The user sends a short message to an agent; it arrives with the agent's next step. */
+  sendMessage(state, a) {
+    if (!state.projects[a.project]) throw new Error('Project not found on the board');
+    const text = str(a.text, 500).trim();
+    if (!text) throw new Error('message text is required');
+    const taskId = a.taskId ? resolveId(state, a.taskId) : null;
+    return pushMessage(state, { kind: 'message', project: a.project, to: a.to, taskId, text });
+  },
+
+  /** Pause an agent: it finishes its current step and waits in board_wait until resumed. */
+  pause(state, a) {
+    if (!state.projects[a.project] || !a.agent) throw new Error('project and agent are required');
+    state.pauses = state.pauses || {};
+    const key = `${a.project}|${String(a.agent).toLowerCase()}`;
+    if (state.pauses[key]) return { __noChange: true, paused: true };
+    state.pauses[key] = { project: a.project, agent: str(a.agent, 80), at: now() };
+    pushMessage(state, { kind: 'pause', project: a.project, to: a.agent, text: `The user paused you (${a.agent}) on the taskboard. Finish the current step, then call board_wait and do nothing else until it returns.` });
+    return { paused: true };
+  },
+
+  resume(state, a) {
+    state.pauses = state.pauses || {};
+    const key = `${a.project}|${String(a.agent || '').toLowerCase()}`;
+    if (!state.pauses[key]) return { __noChange: true, paused: false };
+    delete state.pauses[key];
+    // a pause notice that never arrived is no longer needed
+    state.messages = (state.messages || []).filter((m) => !(m.kind === 'pause' && !m.delivered && m.project === a.project && String(m.to || '').toLowerCase() === String(a.agent || '').toLowerCase()));
+    return { paused: false };
+  },
+
+  /** Read-only: is the calling session paused (for board_wait)? */
+  pauseState(state, a) {
+    for (const p of Object.values(state.pauses || {})) {
+      if (reachesCaller(state, { project: p.project, to: p.agent }, { ...a, agentType: null })) return { paused: true, agent: p.agent };
+    }
+    return { paused: false };
+  },
+
+  /** Budget warning or other notice from the board server itself. */
+  notice(state, a) {
+    return pushMessage(state, { kind: a.kind || 'budget', project: a.project, to: a.to, taskId: a.taskId || null, text: a.text });
+  },
+
+  /**
+   * Called by the board server when token usage changed: warn once per card at 100 % of its budget,
+   * and once per day per project at 100 % of the project's daily budget. Warnings go to the agents as messages.
+   */
+  budgetCheck(state, a) {
+    let changed = false;
+    for (const c of a.cards || []) {
+      const t = state.tasks[c.id];
+      if (!t || !t.budget) continue;
+      if (c.tokens >= t.budget && !t.budgetWarned && t.status !== 'done') {
+        t.budgetWarned = true; changed = true;
+        pushMessage(state, { kind: 'budget', project: t.project, to: t.assignee, taskId: t.id, text: `Token budget for ${t.id} reached (${Math.round(c.tokens / 1000)}k of ${Math.round(t.budget / 1000)}k). Finish the current step and ask the user before you continue.` });
+      }
+    }
+    for (const p of a.projects || []) {
+      const v = state.projects[p.project];
+      if (!v || !v.budgetDaily || p.tokens < v.budgetDaily || v.budgetWarnedDay === a.day) continue;
+      v.budgetWarnedDay = a.day; changed = true;
+      const agents = [...new Set(Object.values(state.tasks).filter((t) => t.project === p.project && t.status === 'in_progress' && t.assignee).map((t) => t.assignee))];
+      for (const to of agents.length ? agents : [null]) pushMessage(state, { kind: 'budget', project: p.project, to, text: `Daily token budget for ${v.name} reached (${Math.round(p.tokens / 1000)}k of ${Math.round(v.budgetDaily / 1000)}k). Finish the current step and ask the user before you continue.` });
+    }
+    return changed ? { warned: true } : { __noChange: true };
+  },
+
+  setProjectBudget(state, a) {
+    if (!state.projects[a.project]) throw new Error('Project not found on the board');
+    const b = Math.round(Number(a.budgetDaily) || 0);
+    if (b > 0) state.projects[a.project].budgetDaily = b; else delete state.projects[a.project].budgetDaily;
+    return { budgetDaily: state.projects[a.project].budgetDaily || null };
   },
 
   list(state, a) {
@@ -902,7 +1207,7 @@ const ops = {
   },
 };
 
-const READ_ONLY = new Set(['list', 'getQuestion', 'limitsGet', 'listQuestions', 'projectActive', 'pendingFor', 'waitSupportGet']);
+const READ_ONLY = new Set(['list', 'getQuestion', 'limitsGet', 'listQuestions', 'projectActive', 'pendingFor', 'waitSupportGet', 'pauseState', 'reviewInfo', 'decisions']);
 
 function apply(state, op, args) {
   const fn = ops[op];
@@ -918,4 +1223,4 @@ function apply(state, op, args) {
   return { result, changed };
 }
 
-module.exports = { emptyState, apply, STATUSES, effectiveLimits, normOption };
+module.exports = { emptyState, apply, STATUSES, effectiveLimits, normOption, decisionsMarkdown };

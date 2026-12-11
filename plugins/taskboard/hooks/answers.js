@@ -100,14 +100,19 @@ async function main() {
 
   const pids = ancestorPids();
   try { const sessions = require(path.join(__dirname, '..', 'server', 'lib', 'sessions')); sessions.register(input.session_id, sessions.claudePid(), input.cwd); } catch {}
-  const res = await op('takeAnswers', { pids, project: proj.path });
+  const res = await op('takeAnswers', { pids, project: proj.path, agentType: input.agent_type || input.subagent_type || null });
   const answers = (res && res.answers) || [];
-  if (answers.length) {
-    const text = `The user answered on the taskboard:\n${answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n')}\nIf these questions come from a file, record the decisions there.`;
+  const messages = (res && res.messages) || [];
+  if (answers.length || messages.length) {
+    // messages, pause notices and budget warnings from the user arrive the same way as answers
+    const parts = [];
+    if (answers.length) parts.push(`The user answered on the taskboard:\n${answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n')}\nIf these questions come from a file, record the decisions there.`);
+    for (const m of messages) parts.push(m.text);
+    const text = parts.join('\n');
     if (event === 'Stop' || event === 'SubagentStop') {
-      process.stdout.write(JSON.stringify({ decision: 'block', reason: `${text}\nContinue the work using these answers.` }));
+      process.stdout.write(JSON.stringify({ decision: 'block', reason: `${text}\n${answers.length ? 'Continue the work using these answers.' : 'Act on this, then continue.'}` }));
     } else if (event === 'UserPromptSubmit' || event === 'PostToolUse') {
-      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: `${text}\nTake these answers into account in your next steps.` } }));
+      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: `${text}\n${answers.length ? 'Take these answers into account in your next steps.' : 'Take this into account in your next steps.'}` } }));
     }
     return;
   }

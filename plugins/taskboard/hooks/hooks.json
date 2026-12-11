@@ -22,6 +22,16 @@
         ]
       },
       {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${TASKBOARD_HOME:-$HOME/.claude/taskboard}/.work-active\"; [ -e \"$f\" ] || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/trace.js\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "*",
         "hooks": [
           {

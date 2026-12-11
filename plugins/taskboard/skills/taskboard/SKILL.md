@@ -26,6 +26,8 @@ by project (the git root of the session).
      `unchecked: [2]` (number or text) for criteria you could not meet. While working, tick an item
      that is clearly done with `board_update` `check: [1]` — only when it matters, not after every step
    - one deliverable each, finishable in one focused sitting
+   - `spec: "docs/spec.md#section"` links the spec (the board shows that section; never paste the
+     spec), `dependsOn: ["T-3"]` names cards that must finish first
 4. **Split** what is too big — touches several modules or layers, has multiple deliverables, or
    would take more than about an hour. Use nested `subtasks` in `board_plan`, or `board_split` for an
    existing card. A parent card shows progress and finishes automatically when every subtask is done,
@@ -39,7 +41,10 @@ by project (the git root of the session).
 6. **Review** — if a review follows (a review agent, the user, a second pass), move the card to
    Review when it is implemented: `board_update` `status: "review"`. Whoever reviews:
    - no findings → `board_finish`
-   - findings → `board_update` `status: "in_progress"` with a short `note` listing the findings, and
+   - start with `board_review` (spec, checklist, open findings, files changed since the last
+     review, tests) instead of reading everything again
+   - findings → `board_update` `status: "in_progress"` with `findings: [{text, file, line, severity}]`
+     and your name as `by` (refer to checklist items as `#3`); the fixer marks them `fixed: ["F1"]`, and
      tell the fixing agent the card id (it claims it with `board_start`). Then Review again.
    - a finished card turns out to need fixes → reopen it the same way. Never leave a card in
      Finished or Review while fixes are going on; the board marks reopened cards as rework.
@@ -52,7 +57,8 @@ by project (the git root of the session).
      `TEST PLAN: 5 of 7 passed — OPEN: 1.3 …; 2.2 … — comment: …`. All passed → `board_finish`.
      Open points → `status: "in_progress"` with the open points as `note`, fix them, then Review
      again with a new test plan covering what changed.
-7. **Finish** — `board_finish` as soon as a card is really done (code written, verified and, if
+7. **Finish** — `board_finish` as soon as a card is really done (`next: true` starts the next card of
+   the project and returns it) (code written, verified and, if
    there is a review, accepted), with a one-line `note` on the result. Keep the board honest: one
    card in progress per worker.
 8. **Blocked** — `board_update` with `status: "blocked"` and a `note` naming what is missing.
@@ -90,6 +96,10 @@ by project (the git root of the session).
      says nothing arrived, that waiting is turned off, or that there is nothing to wait for, end
      your turn: answers reach you automatically on your next turn.
    - subagents can ask too; tell them to pass their own name as `askedBy`.
+   - `blocking: true` marks a question you cannot continue without (the board shows it first).
+   - **Messages from the user** arrive like answers (`Message from the user to Bob: …`): act on them.
+     A pause message means: finish the current step, call `board_wait`, and do nothing else until it
+     returns. A budget message means: finish the step and ask the user before you continue.
    Hooks remind you when you write a questions file or end a turn with questions in the chat.
 11. **Other answer types (A2UI)** — when a question needs more than one choice or free text, use
     `board_ui` with A2UI v1.0 messages and the taskboard catalog

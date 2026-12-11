@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -26,6 +26,8 @@ const subtaskSchema = {
     description: { type: 'string' },
     assignee: { type: 'string' },
     status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] },
+    spec: { type: 'string' },
+    dependsOn: { type: 'array', items: { type: 'string' } },
     subtasks: { type: 'array', items: { type: 'object' }, description: 'same shape' },
   },
   required: ['title'],
@@ -86,13 +88,18 @@ const TOOLS = [
     name: 'board_start',
     description: 'Set a task in progress with its worker.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, assignee: { type: 'string' }, note: { type: 'string' } }, required: ['id', 'assignee'] },
-    run: async (a) => { const t = await node.op('start', agent(a)); return `${t.id} in progress (${t.assignee})`; },
+    run: async (a) => startText(await node.op('start', agent(a))),
   },
   {
     name: 'board_finish',
-    description: 'Mark a task finished. Ticks its checklist; list items not met in unchecked.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string' }, unchecked: { type: 'array', items: { type: ['string', 'number'] }, description: 'checklist items not met (number or text)' } }, required: ['id'] },
-    run: async (a) => { const t = await node.op('finish', agent(a)); return `${t.id} finished${t.checklist ? ` (checklist ${t.checklist.done}/${t.checklist.total})` : ''}`; },
+    description: 'Mark a task finished. Ticks its checklist; list items not met in unchecked. next:true starts the next card.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, note: { type: 'string' }, next: { type: 'boolean' }, unchecked: { type: 'array', items: { type: ['string', 'number'] }, description: 'checklist items not met (number or text)' } }, required: ['id'] },
+    run: async (a) => {
+      const t = await node.op('finish', agent(a));
+      const done = `${t.id} finished${t.checklist ? ` (checklist ${t.checklist.done}/${t.checklist.total})` : ''}`;
+      if (!a.next) return done;
+      return `${done}\n${t.next ? startText(t.next) : 'No card left in To do.'}`;
+    },
   },
   {
     name: 'board_update',
@@ -100,7 +107,10 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, status: { type: 'string', enum: ['todo', 'in_progress', 'review', 'blocked', 'done'] }, assignee: { type: 'string' }, note: { type: 'string' }, check: { type: 'array', items: { type: ['string', 'number'] } }, uncheck: { type: 'array', items: { type: ['string', 'number'] } },
-        testPlan: { type: 'object', description: 'what the user tests: {sections:[{title, items:[text or {label,hint}]}]}' } },
+        testPlan: { type: 'object', description: 'what the user tests: {sections:[{title, items:[text or {label,hint}]}]}' },
+        findings: { type: 'array', items: { type: 'object' }, description: '[{text,file,line,severity}]' },
+        fixed: { type: 'array', items: { type: 'string' } },
+        by: { type: 'string' }, spec: { type: 'string' }, dependsOn: { type: 'array', items: { type: 'string' } }, budget: { type: 'number' } },
       required: ['id'],
     },
     run: async (a) => {
@@ -112,7 +122,7 @@ const TOOLS = [
         catch (e) { throw new Error(`testPlan: ${e.message}`); }
       }
       const t = await node.op('update', agent(rest));
-      let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''})`;
+      let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.addedFindings && t.addedFindings.length ? `, findings ${t.addedFindings.join(', ')} added` : ''}${t.openFindings ? `, ${t.openFindings} open` : ''})`;
       if (plan) {
         const round = (t.testRounds != null ? t.testRounds : t.reworks || 0) + 1; // older board servers send no testRounds
         if (!testPlan.title) plan.spec.question = `Please test ${t.id}${round > 1 ? ` (round ${round})` : ''}: ${t.title}`;
@@ -137,6 +147,7 @@ const TOOLS = [
         taskId: { type: 'string' },
         askedBy: { type: 'string' },
         wait: { type: 'boolean', description: 'default true' },
+        blocking: { type: 'boolean' },
         timeoutSeconds: { type: 'number', description: 'default 300, max 1800' },
         project: projectProp,
       },
@@ -183,6 +194,7 @@ const TOOLS = [
               recommendation: { type: 'string' },
               options: optionSchema,
               taskId: { type: 'string' },
+              blocking: { type: 'boolean' },
             },
           },
         },
@@ -224,6 +236,12 @@ const TOOLS = [
       }
       return `${lines.join('\n')}\nBoard: ${node.url}. Answers arrive automatically after your next tool call.`;
     },
+  },
+  {
+    name: 'board_review',
+    description: 'Review info: spec, checklist, open findings, files changed since last review, tests.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+    run: async (a) => reviewText(await node.op('reviewInfo', { id: a.id })),
   },
   {
     name: 'board_wait',
@@ -321,7 +339,8 @@ async function boardWait(a, ctx) {
   const off = (sup) => `board_wait is turned off for this app (${client}) because it ended the last waits early (after ~${sup.lastCutAfterSec}s). Do not call board_wait again. End your turn now; answers reach you automatically on your next turn.`;
   let sup = await node.op('waitSupportGet', { client });
   if (sup && sup.disabled) return off(sup);
-  if (Date.now() - lastTimeoutAt < 120000) return 'You already waited the full time without an answer. Do not wait again: end your turn now; answers reach you automatically on your next turn.';
+  const pausedNow = (await node.op('pauseState', { pids: [process.ppid], project: project.path })).paused;
+  if (!pausedNow && Date.now() - lastTimeoutAt < 120000) return 'You already waited the full time without an answer. Do not wait again: end your turn now; answers reach you automatically on your next turn.';
   if (activeWait) {
     // the previous wait is still running: the app gave up on it without telling us
     activeWait.abandoned = true;
@@ -329,13 +348,18 @@ async function boardWait(a, ctx) {
     if (sup && sup.disabled) return off(sup);
   }
   const pids = [process.ppid];
-  const fetchAnswers = async () => {
+  // messages and pause: board_wait also waits while the user paused this agent, and returns for messages
+  const takeAll = async () => {
     const r = await node.op('takeAnswers', { pids, project: project.path });
-    return r.answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n');
+    const parts = [];
+    if (r.answers.length) parts.push(`The user answered on the taskboard:\n${r.answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n')}`);
+    for (const m of r.messages || []) parts.push(m.text);
+    return parts.join('\n');
   };
+  let paused = (await node.op('pauseState', { pids, project: project.path })).paused;
   let pend = await node.op('pendingFor', { pids, project: project.path });
-  if (pend.answered) return `The user answered on the taskboard:\n${await fetchAnswers()}\nContinue the work.`;
-  if (!pend.open) return 'You have no open questions on the board, so there is nothing to wait for. Continue the work or end your turn.';
+  if (!paused && (pend.answered || pend.messages)) return `${await takeAll()}\nContinue the work.`;
+  if (!pend.open && !paused) return 'You have no open questions on the board, so there is nothing to wait for. Continue the work or end your turn.';
 
   const minutes = Math.min(Math.max(Number(a.timeoutMinutes) || 25, process.env.TASKBOARD_TEST ? 0.02 : 1), 55);
   const me = { id: `W-${process.pid}-${++waitSeq}`, started: Date.now(), abandoned: false };
@@ -351,19 +375,27 @@ async function boardWait(a, ctx) {
         return 'Waiting was cancelled.';
       }
       pend = await node.op('pendingFor', { pids, project: project.path });
-      if (pend.answered) {
-        const text = await fetchAnswers();
+      const nowPaused = (await node.op('pauseState', { pids, project: project.path })).paused;
+      if (paused && !nowPaused) {
         await node.op('waitOk', { client, afterMs: Date.now() - me.started });
-        return `The user answered on the taskboard:\n${text}\nContinue the work.`;
+        const more = (pend.answered || pend.messages) ? `\n${await takeAll()}` : '';
+        return `Continue: the user resumed you.${more}\nContinue the work.`;
       }
-      if (!pend.open) return 'No open questions are left (they were answered and already delivered to you, or withdrawn). Continue the work.';
+      paused = nowPaused;
+      if (!paused && (pend.answered || pend.messages)) {
+        const text = await takeAll();
+        await node.op('waitOk', { client, afterMs: Date.now() - me.started });
+        return `${text}\nContinue the work.`;
+      }
+      if (!pend.open && !paused) return 'No open questions are left (they were answered and already delivered to you, or withdrawn). Continue the work.';
       if (ctx.progressToken != null && Date.now() - lastProgress > 15000) {
         lastProgress = Date.now();
         send({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: ctx.progressToken, progress: Math.round((Date.now() - me.started) / 1000), message: 'waiting for the user on the taskboard' } });
       }
     }
-    lastTimeoutAt = Date.now();
     await node.op('waitOk', { client, afterMs: Date.now() - me.started });
+    if (paused) return `Still paused by the user after ${minutes} min. Call board_wait again and do nothing else.`;
+    lastTimeoutAt = Date.now();
     return `No answer within ${minutes} min. End your turn now and do not call board_wait again this turn; answers reach you automatically on your next turn.`;
   } finally {
     if (activeWait === me) activeWait = null;
@@ -373,6 +405,31 @@ async function boardWait(a, ctx) {
 
 let agentPidCache = null;
 /** The Claude process this MCP server belongs to (lets the board see when a card's agent stops). */
+/** One line for a started card, plus spec, open dependencies and where the last session stopped. */
+function startText(t) {
+  const lines = [`${t.id} in progress (${t.assignee || 'unassigned'}): ${t.title}${t.checklist ? ` · checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.spec ? ` · spec ${t.spec}` : ''}`];
+  if (t.waitsFor && t.waitsFor.length) lines.push(`Note: waits for ${t.waitsFor.join(', ')} (open)`);
+  const h = t.handover;
+  if (h) {
+    if (h.note) lines.push(`Last note: ${h.note}`);
+    if (h.open.length) lines.push(`Open: ${h.open.join(', ')} (checklist)`);
+    if (h.files.length) lines.push(`Files: ${h.files.join(', ')}${h.moreFiles ? ` (+${h.moreFiles})` : ''}`);
+    if (h.findings.length) lines.push(`Findings open: ${h.findings.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
+function reviewText(r) {
+  const out = [`${r.id} ${r.title} (${r.status}${r.assignee ? `, ${r.assignee}` : ''})${r.spec ? ` · spec ${r.spec}` : ''}`];
+  if (r.checklist.length) out.push(`Checklist: ${r.checklist.map((c) => `${c.n}${c.done ? '✓' : '·'} ${c.text}`).join('; ')}`);
+  if (r.findings.length) out.push(`Open findings: ${r.findings.map((f) => `${f.id} [${f.severity}] ${f.text}${f.file ? ` (${f.file}${f.line ? ':' + f.line : ''})` : ''}`).join('; ')}`);
+  out.push(r.changed.first ? `Files (first review): ${r.changed.files.join(', ') || 'none recorded'}` : `Changed since the last review: ${r.changed.files.join(', ') || 'nothing recorded'}`);
+  if (r.tests) out.push(`Tests: ${r.tests.ok ? 'passed' : 'FAILED'}${r.tests.summary ? ` (${r.tests.summary})` : ''} · ${r.tests.cmd}`);
+  if (r.scope.length) out.push(`Changed during work: ${r.scope.map((q) => `${q.id} "${q.question}" → ${q.answer}`).join('; ')}`);
+  if (r.waitsFor.length) out.push(`Waits for: ${r.waitsFor.join(', ')}`);
+  return out.join('\n');
+}
+
 function agent(a) {
   if (agentPidCache == null) { try { agentPidCache = require('./lib/sessions').claudePid(process.ppid); } catch { agentPidCache = process.ppid; } }
   return { ...a, agentPid: agentPidCache };

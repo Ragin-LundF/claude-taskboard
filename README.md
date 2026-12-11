@@ -16,6 +16,7 @@ It runs **only while Claude Code runs** (plus a short grace period so you can st
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Working with the board](#working-with-the-board)
+- [Staying on track](#staying-on-track)
 - [Questions from agents](#questions-from-agents)
 - [Usage and plan limits](#usage-and-plan-limits)
 - [How it works](#how-it-works)
@@ -51,12 +52,16 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
   header shows cards finished today, the last 7 days and your day streak.
 - **Usage and limits at a glance**: 5-hour and weekly plan limits as rings in the header, plus token usage
   and API-equivalent cost per day, project and model.
+- **Staying on track**: the board records which files an agent changed and whether its tests
+  passed, links a card to its spec section, keeps review findings as a checklist, shows how long a
+  card has been in its column, and tells you what happened while you were away. You can message,
+  pause and continue an agent, and set token budgets, all from the browser.
 - **Notifications**: a desktop notification (and an optional sound) when an agent asks, waits for
   you, blocks a card or stops in the middle of a card.
 - **Tokens per card**: every card shows how many tokens were spent on it; parents include their
   subtasks.
 - **Light on tokens**: everything the board shows is worked out locally. The agent tools add about
-  1,700 tokens to a session's context, and waiting for answers costs nothing.
+  1,900 tokens to a session's context, and waiting for answers costs nothing.
 - **Works on small screens**: on a narrow window the columns scroll sideways; on a phone you switch
   columns with tabs.
 - **Zero setup**: plain Node.js, no dependencies. Works with several Claude Code sessions at once.
@@ -212,6 +217,32 @@ spaces, `-` and `_` are ignored. The board picks up changes within about 20 seco
 This works entirely inside the board: agents don't send or read anything for it, so it costs
 **no tokens**. Only `.svg` files named in an agent definition are served (by an id, never by path),
 and SVG scripts never run.
+
+## Staying on track
+
+These features keep you in the loop on long, multi-agent work. All of them are worked out by the
+board and the hooks on your machine; agents spend tokens only where a line says so.
+
+| What | Where you see it | Tokens |
+|---|---|---|
+| **Spec link**: a card points to `docs/spec.md#section`; the board shows only that section | card detail, *Specification* | 0 (the agent gets the link, not the text) |
+| **Changed files and tests**: a hook records files edited while a card is in progress, and the result of test commands (Gradle, Maven, npm/pnpm/yarn/bun, Jest, Vitest, Playwright, pytest, go, cargo, dotnet) | card detail, *Changes* with *Diff* against the last commit; ✓/✗ on the card | 0 |
+| **Review findings**: reviewers add findings, fixers tick them, open test points become findings | card detail, *Review findings*; chip on the card | a few words per finding |
+| **Since review**: files changed since the last review round | *Changes* → *Since review*; `board_review` for the reviewer | 0 |
+| **Handover**: on restart, the agent learns its last note, open checklist items, files and findings | `board_start` result | 2–3 lines, only when the card had earlier work |
+| **Finish and next**: `board_finish` with `next: true` starts the next card | board | 0 |
+| **Waits for**: cards can depend on other cards; hover the chip to see the card | card chip | 0 |
+| **Time in column**: the card footer shows how long it has been in its column, amber when long (Review 2 h, Blocked 1 h, In progress 6 h without an update) | card footer | 0 |
+| **Blocking questions** come first and turn the inbox button red | inbox | 0 |
+| **Cards that need you**: blocked, agent stopped, long in review, over budget | inbox, section *Cards* | 0 |
+| **Decisions**: all answered questions of a project, searchable; *Copy as Markdown* or *Write DECISIONS.md* (only on click, never over a file the board did not write) | inbox → *All decisions*, ⌘K, Activity tab | 0 |
+| **While you were away**: after 15 minutes or more away, a strip lists what finished, went to review, was sent back, blocked or stopped | under the header | 0 |
+| **Day summary**: today per project as Markdown | ⌘K, or *Day summary* in the opened Finished bar | 0 |
+| **Message to an agent** | *Message to Bob* in the card, or *Message* in the agents popover | one line when it arrives |
+| **Pause / Continue**: the agent finishes its current step, then waits without tokens | agents popover | one line |
+| **Token budgets** per card (edit form) and per project and day (Usage window): amber at 80 %, red at 100 % | card chip, Usage | one line when a budget is reached |
+
+![Card detail with review findings, specification and changes](docs/screenshots/card-traces.jpg)
 
 ## Questions from agents
 
@@ -386,7 +417,8 @@ Claude session 3 ─ MCP server (stdio) ─┘
 | `board_list` | List tasks of the current project (or all) |
 | `board_plan` | Create many tasks at once, with nested subtasks |
 | `board_add`, `board_split` | Add a task / split a task into subtasks |
-| `board_start`, `board_finish`, `board_update` | Claim with an assignee, finish with a note, change status (incl. *blocked*) |
+| `board_start`, `board_finish`, `board_update` | Claim with an assignee, finish with a note (`next: true` starts the next card), change status, findings, spec link, dependencies, budget |
+| `board_review` | What a reviewer needs in one call: spec, checklist, open findings, files changed since the last review, tests |
 | `board_ask` | Ask one question (waits for the answer by default) |
 | `board_ask_many` | Push a list of questions with ids, recommendations and typed options |
 | `board_ui` | Ask with A2UI v1.0 messages and the taskboard catalog (all answer types) |
@@ -439,6 +471,9 @@ usually means the version-mismatch case above.
 - Everything stays on your machine in `~/.claude/taskboard/`. Nothing is sent anywhere, except
   with the optional **Usage API** source: then your Claude Code login token is read when needed,
   kept in memory only, and sent only to Anthropic's usage endpoint.
+- The board reads files only inside a project on the board: the spec section a card links to
+  (`.md` / `.txt`, up to 300 KB) and `git diff` for files the card changed. It writes a file only
+  when you click *Write DECISIONS.md*, and never over a file it did not write.
 - The status-line setup backs up `~/.claude/settings.json` before changing it.
 
 ## Project layout
@@ -460,7 +495,8 @@ plugins/taskboard/
   ui/index.html                      the board (single file, no build step)
   skills/taskboard/SKILL.md          how agents use the board
   commands/                          /kanban, /kanban-questions, /taskboard-limits
-  hooks/                             task mirroring, answer delivery, question reminders
+  hooks/                             task mirroring, answer delivery, question reminders,
+                                     changed files and test results (trace.js)
   scripts/                           status-line bridge and its setup
 CHANGELOG.md                         what changed in each version
 docs/screenshots/                    images for this README

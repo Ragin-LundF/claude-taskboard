@@ -192,7 +192,7 @@ function messagesToOps(messages, defaults) {
         }
         const { kind, spec } = validateComponent(rootOf(body.components));
         const md = body.metadata && typeof body.metadata === 'object' ? body.metadata : {};
-        return { op: 'askComponent', surfaceId, args: { ...defaults, externalId: surfaceId, kind, spec, taskId: md.taskId || null, askedBy: md.askedBy || defaults.askedBy || null } };
+        return { op: 'askComponent', surfaceId, args: { ...defaults, externalId: surfaceId, kind, spec, taskId: md.taskId || null, blocking: !!md.blocking, askedBy: md.askedBy || defaults.askedBy || null } };
       }
       if (key === 'updateComponents') {
         const { kind, spec } = validateComponent(rootOf(body.components));

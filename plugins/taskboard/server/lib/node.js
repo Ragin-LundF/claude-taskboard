@@ -17,6 +17,7 @@ const { UsageTracker } = require('./usage');
 const { fetchPlanLimits } = require('./planlimits');
 const { AvatarIndex } = require('./avatars');
 const sessions = require('./sessions');
+const { execFile } = require('child_process');
 const API_POLL_MS = Number(process.env.TASKBOARD_LIMITS_POLL_MS || 150000);
 
 const UI_FILE = path.join(__dirname, '..', '..', 'ui', 'index.html');
@@ -201,6 +202,7 @@ class BoardNode {
     await this.usage.scan();
     this.usageSummary = this.usage.summary();
     if (this.refreshDerived()) this.broadcast();
+    this.checkBudgets();
     const payload = `event: usage\ndata: ${JSON.stringify(this.usageSummary)}\n\n`;
     for (const res of this.clients) res.write(payload);
   }
@@ -293,6 +295,26 @@ class BoardNode {
     return true;
   }
 
+  /** Token budgets: cards (tokens spent on the card) and projects (tokens today). Warnings go to the agents once. */
+  checkBudgets() {
+    if (!this.state || !this.derived) return;
+    const cards = Object.values(this.state.tasks).filter((t) => t.budget && !t.budgetWarned && t.status !== 'done')
+      .map((t) => ({ id: t.id, tokens: ((this.derived.usage[t.id] || {}).tokens || 0) + ((this.derived.usage[t.id] || {}).subTokens || 0) })).filter((c) => c.tokens > 0);
+    const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const scopes = (this.usageSummary && this.usageSummary.scopes) || {};
+    const projects = Object.entries(this.state.projects).filter(([, v]) => v.budgetDaily && v.budgetWarnedDay !== day)
+      .map(([p]) => ({ project: p, tokens: ((scopes[p] || {}).today || {}).tokens || 0 }));
+    if (!cards.length && !projects.length) return;
+    try { this.applyLocal('budgetCheck', { cards, projects, day }); } catch (e) { log('budget check failed', e.message); }
+  }
+
+  /** Process ids of all agents on the board that still run (to tell restarted sessions from running ones). */
+  livePids() {
+    const pids = new Set();
+    for (const t of Object.values(this.state.tasks)) for (const w of t.work || []) if (w.pid) pids.add(w.pid);
+    return [...pids].filter((pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } });
+  }
+
   /** Projects with a flag when their folder is gone (checked at most once a minute per project). */
   projectsView() {
     const out = {}; const now = Date.now(); this.dirCache = this.dirCache || new Map();
@@ -312,6 +334,8 @@ class BoardNode {
         work: Array.isArray(work) ? work.map((w, i) => ({ name: w.name || null, from: w.from, to: w.to, tokens: ((d.usage[t.id] || {}).periods || {})[i] || 0 })) : [] })), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
       waitSupport: this.state.waitSupport || {},
+      messages: (this.state.messages || []).slice(-60),
+      pauses: Object.values(this.state.pauses || {}),
       avatars: this.avatars ? this.avatars.view : { global: {}, byProject: {} },
       limitsSources: {
         source: (this.state.limitsConfig && this.state.limitsConfig.source) || 'statusline',
@@ -334,17 +358,27 @@ class BoardNode {
     if (!this.state) return;
     const marker = path.join(HOME, '.answers-ready');
     const waiting = Object.values(this.state.questions || {}).filter((q) => q.status === 'answered' && !q.delivered);
+    const msgs = (this.state.messages || []).filter((m) => !m.delivered);
     try {
-      if (waiting.length) {
+      if (waiting.length || msgs.length) {
         fs.mkdirSync(HOME, { recursive: true });
-        fs.writeFileSync(marker, JSON.stringify(waiting.map((q) => ({ id: q.id, pid: q.askerPid, project: q.project }))));
+        fs.writeFileSync(marker, JSON.stringify([...waiting.map((q) => ({ id: q.id, pid: q.askerPid, project: q.project })), ...msgs.map((m) => ({ id: m.id, project: m.project }))]));
       } else if (fs.existsSync(marker)) fs.unlinkSync(marker);
     } catch (e) { log('answer marker failed', e.message); }
+    // while a card is in progress, the trace hook (changed files, test runs) may do its work; otherwise it exits at once
+    const work = path.join(HOME, '.work-active');
+    const active = Object.values(this.state.tasks).filter((t) => t.status === 'in_progress' && !t.archived);
+    try {
+      if (active.length) { fs.mkdirSync(HOME, { recursive: true }); const body = JSON.stringify(active.map((t) => t.project).filter((v, i, a) => a.indexOf(v) === i)); if (this.workMarker !== body || !fs.existsSync(work)) { fs.writeFileSync(work, body); this.workMarker = body; } }
+      else if (fs.existsSync(work)) { fs.unlinkSync(work); this.workMarker = null; }
+    } catch (e) { log('work marker failed', e.message); }
   }
 
   applyLocal(op, args) {
     if (op === 'usage') return this.usageSummary || { hasData: false, pending: true };
-    if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids() };
+    if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids(), livePids: this.livePids() };
+    if (op === 'pauseState') args = { ...args, livePids: this.livePids() };
+    if (op === 'writeDecisions') return this.writeDecisions(args);
     const projectsBefore = Object.keys(this.state.projects || {}).length;
     const { result, changed } = board.apply(this.state, op, args);
     if (changed) this.updateAnswerMarker();
@@ -354,6 +388,63 @@ class BoardNode {
     if (op === 'setLimitsSource') { clearInterval(this.apiTimer); this.apiTimer = null; this.updateApiPolling(); }
     if (changed) { this.scheduleSave(); if (this.derived) { try { this.refreshDerived(); } catch {} } this.broadcast(); }
     return result;
+  }
+
+  /** Writes the project's decision log to DECISIONS.md in the project root, only on the user's click and never over a foreign file. */
+  writeDecisions(a) {
+    const p = a && a.project;
+    if (!p || !this.state.projects[p]) throw new Error('Project not found on the board');
+    if (!path.isAbsolute(p) || !fs.existsSync(p)) throw new Error('The project folder was not found');
+    // another name is allowed: a plain .md file name in the project root, nothing else
+    const name = a.name ? String(a.name).trim() : 'DECISIONS.md';
+    if (!/^[\w.-]{1,80}\.md$/.test(name) || name.startsWith('.')) throw new Error('Use a plain file name ending in .md');
+    const file = path.join(p, name);
+    if (fs.existsSync(file) && !fs.readFileSync(file, 'utf8').startsWith('<!-- taskboard decisions -->')) { const e = new Error(`${name} already exists and was not written by the taskboard. Choose another name or copy the Markdown.`); e.foreign = true; throw e; }
+    const { markdown } = board.apply(this.state, 'decisions', { project: p }).result;
+    fs.writeFileSync(file, markdown + '\n');
+    return { file: file.replace(os.homedir(), '~') };
+  }
+
+  /** The card's spec section, read from the project (GET /api/spec). */
+  readSpec(t) {
+    if (!t || !t.spec) return { error: 'This card has no spec link.' };
+    const [rel, anchor] = t.spec.split('#');
+    const root = path.resolve(t.project);
+    const file = path.resolve(root, rel);
+    if (!file.startsWith(root + path.sep)) return { error: 'The spec must be inside the project.' };
+    if (!/\.(md|markdown|txt)$/i.test(file)) return { error: 'Only .md and .txt specs are shown.' };
+    let text;
+    try { const st = fs.statSync(file); if (st.size > 300000) return { error: 'The spec file is larger than 300 KB.' }; text = fs.readFileSync(file, 'utf8'); } catch { return { error: `Spec not found: ${rel}` }; }
+    if (!anchor) return { file: rel, text };
+    const slug = (x) => x.toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+    const lines = text.split('\n'); let start = -1; let level = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const m = /^(#{1,6})\s+(.*)$/.exec(lines[i]);
+      if (!m) continue;
+      if (start < 0 && (slug(m[2]) === slug(anchor) || m[2].trim().toLowerCase() === anchor.trim().toLowerCase())) { start = i; level = m[1].length; continue; }
+      if (start >= 0 && m[1].length <= level) return { file: rel, anchor, text: lines.slice(start, i).join('\n') };
+    }
+    return start >= 0 ? { file: rel, anchor, text: lines.slice(start).join('\n') } : { file: rel, anchor, error: `Heading "${anchor}" not found in ${rel}` };
+  }
+
+  /** git diff against HEAD for one file of a card (GET /api/diff). Read-only, short timeout. */
+  readDiff(t, file) {
+    return new Promise((resolve) => {
+      if (!t || !file || !(t.files || []).some((f) => f.path === file)) return resolve({ error: 'This file is not part of the card.' });
+      const root = path.resolve(t.project); const abs = path.resolve(root, file);
+      if (!abs.startsWith(root + path.sep)) return resolve({ error: 'The file must be inside the project.' });
+      const opts = { cwd: root, timeout: 3000, maxBuffer: 400000 };
+      execFile('git', ['diff', 'HEAD', '--', file], opts, (err, out) => {
+        if (err && /not a git repository/i.test(String(err.message))) return resolve({ error: 'The project is not a git repository.' });
+        if (out && out.trim()) return resolve({ diff: out });
+        execFile('git', ['status', '--porcelain', '--', file], opts, (e2, st) => {
+          if (st && /^\?\?/.test(st)) {
+            try { const body = fs.readFileSync(abs, 'utf8').slice(0, 400000); return resolve({ diff: `new file (not in git yet): ${file}\n` + body.split('\n').map((l) => `+${l}`).join('\n'), added: true }); } catch { return resolve({ error: 'The file can no longer be read.' }); }
+          }
+          resolve({ diff: '', note: fs.existsSync(abs) ? 'No changes against the last commit.' : 'The file was deleted.' });
+        });
+      });
+    });
   }
 
   /** Run an operation: locally when leading, otherwise via the leader. */
@@ -402,6 +493,8 @@ class BoardNode {
     }
     if (req.method === 'GET' && url.pathname === '/api/state') return this.json(res, 200, this.publicState());
     if (req.method === 'GET' && url.pathname === '/api/usage') return this.json(res, 200, this.usageSummary || { hasData: false, pending: true });
+    if (req.method === 'GET' && url.pathname === '/api/spec') return this.json(res, 200, this.readSpec(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()]));
+    if (req.method === 'GET' && url.pathname === '/api/diff') return this.json(res, 200, await this.readDiff(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()], url.searchParams.get('file')));
     if (req.method === 'GET' && url.pathname === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(`retry: 1000\nevent: state\ndata: ${JSON.stringify(this.publicState())}\n\n`);

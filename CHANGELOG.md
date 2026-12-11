@@ -2,6 +2,48 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.18.0
+
+Staying on track on long, multi-agent work. Everything is worked out locally; agents get at most one
+line where noted. The agent tools grow by about 210 tokens.
+
+**For the analyst**
+- **Spec link** on a card (`spec: "docs/spec.md#section"`): the card shows that section, collapsed
+  when long. The agent gets the link, never the text.
+- **Decisions**: all answered questions of a project in one window, searchable and filterable by
+  card; *Copy as Markdown* or *Write DECISIONS.md* (only on click; a DECISIONS.md the board did not
+  write is never replaced, you can pick another name).
+- **Blocking questions** (`blocking: true`) come first in the inbox and turn the inbox button red.
+- **Changed during work**: a chip when a question about the card was answered after work began.
+
+**For builder and reviewer**
+- **Changed files and test results** are recorded by a hook while a card is in progress (no tokens):
+  the card detail lists the files with a **Diff** against the last commit, the card shows ✓ or ✗.
+- **Review findings** (`findings`, `fixed`, `by` on `board_update`) as a checklist in the card;
+  open test points become findings; checklist items named in a finding (`#3`) are marked.
+- **Since review** filter and `board_review`: the files changed since the last review round, open
+  findings, checklist, spec and tests in one call.
+- **Handover**: `board_start` tells a restarted agent its last note, open checklist items, files and
+  findings (only when the card had earlier work).
+- **Finish and next**: `board_finish` with `next: true` starts the next card of the project.
+- **Waits for**: cards can depend on other cards (`dependsOn`); hover the chip to light up the card.
+
+**For you**
+- **Time in the column** in the card footer, amber when a card sits long (Review 2 h, Blocked 1 h,
+  In progress 6 h without an update).
+- **Cards that need you** in the inbox (section and filter *Cards*): blocked, agent stopped, long in
+  review, over budget. The inbox count includes them.
+- **While you were away**: after 15 minutes or more away (also after a reload), a strip lists what
+  finished, went to review, was sent back, blocked or stopped, and new questions.
+- **Day summary** as Markdown per project: ⌘K or *Day summary* in the opened Finished bar.
+- **Message to an agent**: in the card (*Message to Bob*) or the agents popover. It arrives with the
+  agent's next step.
+- **Pause / Continue** per agent in the agents popover: the agent finishes its current step and
+  waits in `board_wait` without tokens until you continue.
+- **Token budgets** per card (edit form) and per project and day (Usage window): chips turn amber at
+  80 % and red at 100 %; at 100 % the agent gets one line asking it to check with you.
+- Cards show at most two extra chips, by priority, so the board stays calm.
+
 ## 1.17.0
 
 - **Remove a project** from the board: in the project switcher, hover a project and click the bin
