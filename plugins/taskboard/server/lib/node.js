@@ -10,7 +10,8 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const os = require('os');
-const { PORT, HOST, HOME, BOARD_FILE, APP_ID } = require('./config');
+const { PORT, HOST, HOME, BOARD_FILE, APP_ID, worktreeMain } = require('./config');
+const gitchanges = require('./gitchanges');
 const board = require('./board');
 const a2ui = require('./a2ui');
 const { UsageTracker } = require('./usage');
@@ -19,6 +20,10 @@ const { AvatarIndex } = require('./avatars');
 const sessions = require('./sessions');
 const { execFile } = require('child_process');
 const API_POLL_MS = Number(process.env.TASKBOARD_LIMITS_POLL_MS || 150000);
+const GIT_SYNC_MS = Number(process.env.TASKBOARD_GIT_SYNC_MS || 20000);
+// operations that may move a card out of In progress: bring its git file list up to date first,
+// so the review snapshot and "Since review" include files no hook saw
+const GIT_PRESYNC = new Set(['update', 'finish', 'block', 'start', 'reviewInfo', 'mirrorTodos', 'mirrorTaskUpdate', 'archive']);
 
 const UI_FILE = path.join(__dirname, '..', '..', 'ui', 'index.html');
 const VERSION = (() => { try { return require('../../.claude-plugin/plugin.json').version; } catch { return '0.0.0'; } })();
@@ -161,6 +166,8 @@ class BoardNode {
     scanLocal();
     this.avatarTimer = setInterval(scanLocal, 15000);
     this.avatarTimer.unref();
+    this.gitTimer = setInterval(() => this.syncGit(), GIT_SYNC_MS);
+    this.gitTimer.unref();
     if (process.env.TASKBOARD_USAGE !== '0') {
       this.usage = new UsageTracker();
       const tick = () => this.refreshUsage().catch((e) => log('usage scan failed', e.message));
@@ -330,7 +337,7 @@ class BoardNode {
     const d = this.derived || { alive: {}, usage: {} };
     const tilde = (x) => String(x).replace(os.homedir(), '~');
     return { serverVersion: VERSION, server: { pid: process.pid, home: tilde(HOME), boardFile: tilde(BOARD_FILE), user: os.userInfo().username, startedAt: this.startedAt || null }, rev: this.state.rev, projects: this.projectsView(),
-      tasks: Object.values(this.state.tasks).map(({ work, ...t }) => ({ ...t, agentAlive: d.alive[t.id] ?? null, usage: d.usage[t.id] || null,
+      tasks: Object.values(this.state.tasks).map(({ work, gitBase, ...t }) => ({ ...t, agentAlive: d.alive[t.id] ?? null, usage: d.usage[t.id] || null,
         work: Array.isArray(work) ? work.map((w, i) => ({ name: w.name || null, from: w.from, to: w.to, tokens: ((d.usage[t.id] || {}).periods || {})[i] || 0 })) : [] })), questions: Object.values(this.state.questions || {}).map((q) => ({ ...q, kind: a2ui.legacyKind(q), options: (q.options || []).map(board.normOption).filter(Boolean) })), limits: board.effectiveLimits(this.state), bridge: this.state.bridge || null,
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
       waitSupport: this.state.waitSupport || {},
@@ -379,15 +386,60 @@ class BoardNode {
     if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids(), livePids: this.livePids() };
     if (op === 'pauseState') args = { ...args, livePids: this.livePids() };
     if (op === 'writeDecisions') return this.writeDecisions(args);
+    if (GIT_PRESYNC.has(op)) this.syncGit({ maxAgeMs: 2000 });
     const projectsBefore = Object.keys(this.state.projects || {}).length;
     const { result, changed } = board.apply(this.state, op, args);
     if (changed) this.updateAnswerMarker();
+    if (changed && op !== 'gitSync') this.gitBases();
     if (changed && this.avatars && Object.keys(this.state.projects || {}).length !== projectsBefore) {
       try { this.avatars.refresh(Object.keys(this.state.projects)); } catch {} // a new project may bring its own agents
     }
     if (op === 'setLimitsSource') { clearInterval(this.apiTimer); this.apiTimer = null; this.updateApiPolling(); }
     if (changed) { this.scheduleSave(); if (this.derived) { try { this.refreshDerived(); } catch {} } this.broadcast(); }
     return result;
+  }
+
+  // ---------------------------------------------------------------- changed files from git
+
+  /** Cards whose files git may fill in: in progress, not a parent (its children have their own), not a mirrored todo. */
+  gitCards() {
+    const tasks = Object.values(this.state.tasks);
+    const parents = new Set(tasks.map((t) => t.parentId).filter(Boolean));
+    return tasks.filter((t) => t.status === 'in_progress' && !t.archived && !parents.has(t.id) && t.source !== 'mirror');
+  }
+
+  /** Snapshot when a card's work begins; forget it once the card is finished (rework after that starts fresh). */
+  gitBases() {
+    if (!this.state) return;
+    this.gitNoRepo = this.gitNoRepo || new Map();
+    for (const t of this.gitCards()) {
+      if (t.gitBase) continue;
+      const miss = this.gitNoRepo.get(t.project);
+      if (miss && Date.now() - miss < 60000) continue;
+      const base = gitchanges.snapshot(t.project);
+      if (!base) { this.gitNoRepo.set(t.project, Date.now()); continue; }
+      this.applyLocal('gitSync', { id: t.id, base });
+    }
+    for (const t of Object.values(this.state.tasks)) if (t.gitBase && (t.status === 'done' || t.archived)) this.applyLocal('gitSync', { id: t.id, base: null });
+  }
+
+  /**
+   * Adds the files git sees changed since the card's work began, whatever made the change. Only for the
+   * single card in progress in a project: with several, git can't tell whose change it was (the hook can).
+   */
+  syncGit(opts = {}) {
+    if (this.role !== 'leader' || !this.state) return;
+    this.gitSyncedAt = this.gitSyncedAt || {};
+    const cards = this.gitCards();
+    const perProject = {};
+    for (const t of cards) perProject[t.project] = (perProject[t.project] || 0) + 1;
+    for (const t of cards) {
+      if (!t.gitBase || perProject[t.project] !== 1) continue;
+      if (opts.maxAgeMs && Date.now() - (this.gitSyncedAt[t.id] || 0) < opts.maxAgeMs) continue;
+      this.gitSyncedAt[t.id] = Date.now();
+      const files = gitchanges.changedSince(t.project, t.gitBase);
+      if (files && files.length) { try { this.applyLocal('gitSync', { id: t.id, files }); } catch (e) { log('git sync failed', e.message); } }
+    }
   }
 
   /** Writes the project's decision log to DECISIONS.md in the project root, only on the user's click and never over a foreign file. */
@@ -430,8 +482,11 @@ class BoardNode {
   /** git diff against HEAD for one file of a card (GET /api/diff). Read-only, short timeout. */
   readDiff(t, file) {
     return new Promise((resolve) => {
-      if (!t || !file || !(t.files || []).some((f) => f.path === file)) return resolve({ error: 'This file is not part of the card.' });
-      const root = path.resolve(t.project); const abs = path.resolve(root, file);
+      const entry = t && file ? [...(t.files || [])].reverse().find((f) => f.path === file) : null;
+      if (!entry) return resolve({ error: 'This file is not part of the card.' });
+      // a file an agent changed in its own worktree of the project: diff it there
+      const root = entry.root && worktreeMain(entry.root) === path.resolve(t.project) ? path.resolve(entry.root) : path.resolve(t.project);
+      const abs = path.resolve(root, file);
       if (!abs.startsWith(root + path.sep)) return resolve({ error: 'The file must be inside the project.' });
       const opts = { cwd: root, timeout: 3000, maxBuffer: 400000 };
       execFile('git', ['diff', 'HEAD', '--', file], opts, (err, out) => {
@@ -538,7 +593,7 @@ class BoardNode {
     if (this.role !== 'leader') return;
     log(`handing the board over to v${byVersion}`);
     try { this.saveNow(); } catch (e) { log('save before handover failed', e.message); }
-    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null; clearInterval(this.avatarTimer);
+    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null; clearInterval(this.avatarTimer); clearInterval(this.gitTimer);
     for (const c of this.clients) { try { c.end(); } catch { /* ignore */ } }
     this.clients.clear();
     try { this.server.close(); if (this.server.closeAllConnections) this.server.closeAllConnections(); } catch { /* ignore */ }
@@ -553,6 +608,7 @@ class BoardNode {
     clearInterval(this.avatarTimer);
     clearInterval(this.usageTimer);
     clearInterval(this.apiTimer);
+    clearInterval(this.gitTimer);
     if (this.role === 'leader') {
       try { this.saveNow(); } catch (e) { log('final save failed', e.message); }
       for (const c of this.clients) { try { c.end(); } catch { /* ignore */ } }

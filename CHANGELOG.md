@@ -2,6 +2,18 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.18.1
+
+- **Changes lists every file again.** The card's *Changes* box missed files when the agent also kept
+  its own todo list (those todo items are cards in progress too and took the files), or when the card
+  was started by another session. Files now go to the card the work is for.
+- The board also asks git which files changed since the card's work began, so files changed by shell
+  commands, formatters or other agent runners show up too. This runs in the board, not in the agent,
+  and costs no tokens. It works when one card is in progress in the project; with several, the hook
+  still records each agent's own edits.
+- Edits an agent makes in its own git worktree of the project (as agent runners such as Orca do)
+  count for the project's card, and *Diff* shows them from that worktree.
+
 ## 1.18.0
 
 Staying on track on long, multi-agent work. Everything is worked out locally; agents get at most one

@@ -22,4 +22,20 @@ function detectProject(dir) {
   return { path: start, name: path.basename(start) || start };
 }
 
-module.exports = { PORT, HOST, HOME, BOARD_FILE, APP_ID, detectProject };
+/**
+ * The main repository of a linked git worktree (agent runners such as Orca give each agent its own
+ * worktree), else null. Reads the worktree's .git file ("gitdir: <main>/.git/worktrees/<name>"), no git call.
+ */
+function worktreeMain(dir) {
+  try {
+    const dotgit = path.join(dir, '.git');
+    if (!fs.statSync(dotgit).isFile()) return null;
+    const m = /^gitdir:\s*(.+?)\s*$/m.exec(fs.readFileSync(dotgit, 'utf8'));
+    if (!m) return null;
+    const gitdir = path.resolve(dir, m[1]);
+    const w = /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(gitdir);
+    return w && w[1] ? w[1] : null;
+  } catch { return null; }
+}
+
+module.exports = { PORT, HOST, HOME, BOARD_FILE, APP_ID, detectProject, worktreeMain };

@@ -5,13 +5,14 @@
  * test: it only starts while a card is in progress (the leader keeps .work-active).
  *  - File edits: tells the board which file changed (path + content hash), so the card lists its files.
  *  - Bash: recognises test runs and tells the board whether they passed.
+ * In a linked git worktree (one per agent in runners such as Orca) the edits count for the main project.
  * Uses no tokens: it prints nothing for the agent.
  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const { detectProject } = require(path.join(__dirname, '..', 'server', 'lib', 'config'));
+const { detectProject, worktreeMain } = require(path.join(__dirname, '..', 'server', 'lib', 'config'));
 const { request } = require(path.join(__dirname, '..', 'server', 'lib', 'node'));
 
 let raw = '';
@@ -73,11 +74,17 @@ function testOutcome(out, exitCode) {
 async function main() {
   const input = JSON.parse(raw || '{}');
   const proj = detectProject(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
+  // the folder the files live in; in a worktree whose own folder has no card, the card is on the main project
+  let root = proj.path;
+  const main = worktreeMain(proj.path);
   // only projects with a card in progress
   try {
     const home = process.env.TASKBOARD_HOME || path.join(require('os').homedir(), '.claude', 'taskboard');
     const active = JSON.parse(fs.readFileSync(path.join(home, '.work-active'), 'utf8'));
-    if (Array.isArray(active) && !active.includes(proj.path)) return;
+    if (Array.isArray(active) && !active.includes(proj.path)) {
+      if (!main || !active.includes(main)) return;
+      proj.path = main;
+    }
   } catch { /* no marker: the shell guard normally stops us earlier */ }
   const tool = input.tool_name || '';
   const ti = input.tool_input || {};
@@ -86,7 +93,9 @@ async function main() {
     const file = ti.file_path || ti.notebook_path;
     if (!file) return;
     const abs = path.resolve(input.cwd || process.cwd(), file);
-    await request('POST', '/api/op', { op: 'touchFiles', args: { pids: ancestorPids(), project: proj.path, files: [{ path: abs, hash: fileHash(abs) }] } }, 1500);
+    const args = { pids: ancestorPids(), project: proj.path, files: [{ path: abs, hash: fileHash(abs) }] };
+    if (root !== proj.path) args.root = root;
+    await request('POST', '/api/op', { op: 'touchFiles', args }, 1500);
     return;
   }
   if (tool === 'Bash') {

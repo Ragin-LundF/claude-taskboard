@@ -6,6 +6,7 @@
 
 const STATUSES = ['todo', 'in_progress', 'review', 'blocked', 'done'];
 const a2ui = require('./a2ui');
+const { worktreeMain } = require('./config');
 const STATUS_ALIASES = {
   todo: 'todo', pending: 'todo', open: 'todo', backlog: 'todo', 'to do': 'todo',
   in_progress: 'in_progress', 'in-progress': 'in_progress', inprogress: 'in_progress', doing: 'in_progress', wip: 'in_progress', started: 'in_progress',
@@ -229,6 +230,25 @@ function relPath(project, file) {
   if (root && f.startsWith(root + '/')) f = f.slice(root.length + 1);
   else if (f.startsWith('/') || /^[a-z]:/i.test(f)) return null; // outside the project
   return f.split('/').includes('..') ? null : f.slice(0, 300);
+}
+/**
+ * The cards a hook's file edit or test run belongs to. Real cards come first: the agent's own todo items
+ * (mirrored cards) and parent cards are in progress too, and must not take the files from the card the
+ * work is for, nor hide it when that card was started by another session (its process id then differs).
+ */
+function traceCards(state, a) {
+  const pids = new Set((a.pids || []).map(Number).filter(Boolean));
+  const all = Object.values(state.tasks);
+  const parents = new Set(all.map((t) => t.parentId).filter(Boolean));
+  const prog = all.filter((t) => t.project === a.project && t.status === 'in_progress' && !t.archived && !parents.has(t.id));
+  const mine = (t) => { const w = (t.work || [])[(t.work || []).length - 1]; return w && !w.to && w.pid && pids.has(w.pid); };
+  const real = prog.filter((t) => t.source !== 'mirror');
+  const realMine = real.filter(mine);
+  if (realMine.length) return realMine;
+  if (real.length === 1) return real;
+  if (real.length) return [];
+  const mirrored = prog.filter(mine);
+  return mirrored.length ? mirrored : prog.length === 1 ? prog : [];
 }
 const SEVERITIES = ['high', 'medium', 'low'];
 function addFindings(t, list, by, round) {
@@ -1013,31 +1033,51 @@ const ops = {
 
   /** Hook: files an agent edited while a card was in progress (matched by process id, else the only card in progress). */
   touchFiles(state, a) {
-    const pids = new Set((a.pids || []).map(Number).filter(Boolean));
-    const prog = Object.values(state.tasks).filter((t) => t.project === a.project && t.status === 'in_progress' && !t.archived);
-    let cards = prog.filter((t) => { const w = (t.work || [])[(t.work || []).length - 1]; return w && !w.to && w.pid && pids.has(w.pid); });
-    if (!cards.length && prog.length === 1) cards = prog;
+    const cards = traceCards(state, a);
     if (!cards.length) return { __noChange: true, cards: [] };
+    // edits in a linked worktree of the project (one per agent in runners such as Orca): paths are relative to it
+    const root = a.root && a.root !== a.project && worktreeMain(a.root) === a.project ? String(a.root) : null;
     for (const t of cards) {
       t.files = Array.isArray(t.files) ? t.files : [];
       for (const f of (a.files || []).slice(0, 20)) {
-        const rel = relPath(a.project, f.path);
+        const rel = relPath(root || a.project, f.path);
         if (!rel) continue;
         const i = t.files.findIndex((x) => x.path === rel);
         if (i >= 0) t.files.splice(i, 1);
-        t.files.push({ path: rel, at: now(), hash: str(f.hash, 64) || null });
+        const entry = { path: rel, at: now(), hash: str(f.hash, 64) || null };
+        if (root) entry.root = root;
+        t.files.push(entry);
       }
       if (t.files.length > 200) t.files.splice(0, t.files.length - 200);
     }
     return { cards: cards.map((t) => t.id) };
   },
 
+  /** Leader: the card's changed files worked out from git (any tool or runner), and the snapshot taken when its work began. */
+  gitSync(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    let changed = false;
+    if (a.base !== undefined) { if (a.base) t.gitBase = { at: now(), head: a.base.head || null, dirty: a.base.dirty || {} }; else delete t.gitBase; changed = true; }
+    if (Array.isArray(a.files) && a.files.length) {
+      t.files = Array.isArray(t.files) ? t.files : [];
+      for (const f of a.files.slice(0, 200)) {
+        const rel = relPath(t.project, f.path);
+        if (!rel) continue;
+        const hash = str(f.hash, 64) || null;
+        const i = t.files.findIndex((x) => x.path === rel && !x.root);
+        if (i >= 0 && t.files[i].hash === hash) continue;
+        if (i >= 0) t.files.splice(i, 1);
+        t.files.push({ path: rel, at: now(), hash });
+        changed = true;
+      }
+      if (t.files.length > 200) t.files.splice(0, t.files.length - 200);
+    }
+    return changed ? { id: t.id } : { __noChange: true };
+  },
+
   /** Hook: the last test run of the card in progress. */
   testResult(state, a) {
-    const pids = new Set((a.pids || []).map(Number).filter(Boolean));
-    const prog = Object.values(state.tasks).filter((t) => t.project === a.project && t.status === 'in_progress' && !t.archived);
-    let cards = prog.filter((t) => { const w = (t.work || [])[(t.work || []).length - 1]; return w && !w.to && w.pid && pids.has(w.pid); });
-    if (!cards.length && prog.length === 1) cards = prog;
+    const cards = traceCards(state, a);
     if (!cards.length) return { __noChange: true, cards: [] };
     for (const t of cards) t.tests = { ok: !!a.ok, cmd: str(a.cmd, 120), summary: str(a.summary, 120) || null, at: now() };
     return { cards: cards.map((t) => t.id) };

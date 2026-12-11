@@ -226,7 +226,7 @@ board and the hooks on your machine; agents spend tokens only where a line says 
 | What | Where you see it | Tokens |
 |---|---|---|
 | **Spec link**: a card points to `docs/spec.md#section`; the board shows only that section | card detail, *Specification* | 0 (the agent gets the link, not the text) |
-| **Changed files and tests**: a hook records files edited while a card is in progress, and the result of test commands (Gradle, Maven, npm/pnpm/yarn/bun, Jest, Vitest, Playwright, pytest, go, cargo, dotnet) | card detail, *Changes* with *Diff* against the last commit; ✓/✗ on the card | 0 |
+| **Changed files and tests**: while a card is in progress, the board records the files it changes (from a hook, and from git for files changed any other way, such as shell commands or another agent runner), and the result of test commands (Gradle, Maven, npm/pnpm/yarn/bun, Jest, Vitest, Playwright, pytest, go, cargo, dotnet) | card detail, *Changes* with *Diff* against the last commit; ✓/✗ on the card | 0 |
 | **Review findings**: reviewers add findings, fixers tick them, open test points become findings | card detail, *Review findings*; chip on the card | a few words per finding |
 | **Since review**: files changed since the last review round | *Changes* → *Since review*; `board_review` for the reviewer | 0 |
 | **Handover**: on restart, the agent learns its last note, open checklist items, files and findings | `board_start` result | 2–3 lines, only when the card had earlier work |
