@@ -2,6 +2,18 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.19.0
+
+- **Questions for later.** *For later* on a question (key `L` in *One by one*) moves it to a new
+  **Later** tab in the inbox, so questions that need more thought stop crowding the current work.
+  Parked questions do not count in the inbox number, the tab title, the red blocking state or
+  *While you were away*, and the card shows no question chip for them.
+- **Back to inbox** moves a parked question back. You can also answer it straight from the *Later*
+  tab; the agent gets the answer the usual way.
+- The asking agent gets one short line, once: the question is parked, do not wait for it. A
+  `board_wait` or `board_ask` that waits only for that question returns right away. No tool or
+  skill text grew.
+
 ## 1.18.1
 
 - **Changes lists every file again.** The card's *Changes* box missed files when the agent also kept

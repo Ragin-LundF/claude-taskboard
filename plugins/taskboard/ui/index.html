@@ -625,7 +625,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.18.1';
+  const UI_VERSION = '1.19.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -783,7 +783,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       else if (st && st !== t.status && t.status === 'in_progress') items.push([t.id, 'started', t]);
     }
     const seenQ = new Set(snap.qs || []);
-    const newQ = (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && inProject(q.project) && !seenQ.has(q.id) && (!snap.qs ? q.createdAt > new Date(snap.at).toISOString() : true)).length;
+    const newQ = (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && !q.later && inProject(q.project) && !seenQ.has(q.id) && (!snap.qs ? q.createdAt > new Date(snap.at).toISOString() : true)).length;
     away = items.length || newQ ? { items, newQ, seen: new Set(), mins: Math.round((Date.now() - snap.at) / 60000) } : null;
     renderAway();
   }
@@ -882,7 +882,9 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     return list.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
   }
   const kidsOf = (id) => state.tasks.filter((t) => t.parentId === id);
-  const openQuestions = () => (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && inProject(q.project)).sort((a, b) => (b.blocking ? 1 : 0) - (a.blocking ? 1 : 0) || a.createdAt.localeCompare(b.createdAt));
+  // questions the user parked for later live in the inbox's Later tab and count nowhere else
+  const laterQuestions = () => (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && q.later && inProject(q.project)).sort((a, b) => String(b.later).localeCompare(String(a.later)));
+  const openQuestions = () => (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && !q.later && inProject(q.project)).sort((a, b) => (b.blocking ? 1 : 0) - (a.blocking ? 1 : 0) || a.createdAt.localeCompare(b.createdAt));
   const tokTotal = (t) => (t.usage ? (t.usage.tokens || 0) + (t.usage.subTokens || 0) : 0);
   const costTotal = (t) => (t.usage ? (t.usage.cost || 0) + (t.usage.subCost || 0) : 0);
 
@@ -1024,7 +1026,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const pv = state.projects[S.project];
     $('#projName').textContent = pv ? pv.name : 'All projects';
     $('#projSw').style.background = pv ? colorFor(S.project) : 'conic-gradient(var(--todo),var(--rev),var(--doing),var(--done))';
-    const other = pv ? (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && q.project !== S.project).length : 0;
+    const other = pv ? (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && !q.later && q.project !== S.project).length : 0;
     $('#projWait').hidden = !other; $('#projWait').textContent = other; $('#projWait').title = `${other} open question${other === 1 ? '' : 's'} in other projects`;
     if ($('#projPop').classList.contains('open')) { $('#projList').innerHTML = projRows($('#projQ').value); projHi(); }
     $('#hud').innerHTML = hudHtml();
@@ -1035,7 +1037,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const waiting = (state.waiters || []).some((w) => inProject(w.project));
     $('#inboxBtn').classList.toggle('waiting', waiting); $('#inboxBtn').classList.toggle('has', n > 0);
     $('#inboxBtn').title = waiting ? 'An agent is waiting for your answer' : `${open.length} open question${open.length === 1 ? '' : 's'} (I)`;
-    const allOpen = (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && !pending[q.id]).length;
+    const allOpen = (state.questions || []).filter((q) => q.status === 'open' && !q.hidden && !q.later && !pending[q.id]).length;
     document.title = (allOpen ? `(${allOpen}) ` : '') + 'Taskboard';
     renderRings();
   }
@@ -1305,7 +1307,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const keys = !!opts.keys;
     const meta = `<div class="meta">${q.blocking && q.status === 'open' ? '<span class="xchip red" title="The agent cannot continue without this answer">blocks work</span>' : ''}${q.askedBy ? `<span class="av">${avatar(q.askedBy, q.project)}</span>${esc(q.askedBy)}` : ''}<span class="chip">${esc(q.id)}</span>${q.externalId ? `<span class="chip" title="Id from the agent's list or file">${esc(q.externalId)}</span>` : ''}
       ${S.project === '__all' && state.projects[q.project] ? `<span class="chip">${esc(state.projects[q.project].name)}</span>` : ''}${task && !opts.inDetail ? `<button class="chip" data-sel="${esc(task.id)}" title="${esc(task.title)}">${esc(task.id)}</button>` : ''}
-      ${opts.waiting ? '<span class="wchip" title="The agent is waiting for this answer and continues as soon as you answer">agent waiting</span>' : ''}<span class="when">${esc(q.status === 'open' ? KIND_LABEL[q.kind || 'Decision'] + ' · ' + ago(q.createdAt) : '')}</span></div>`;
+      ${opts.waiting ? '<span class="wchip" title="The agent is waiting for this answer and continues as soon as you answer">agent waiting</span>' : ''}<span class="when">${esc(q.status === 'open' ? (q.later ? 'for later · parked ' + ago(q.later) : KIND_LABEL[q.kind || 'Decision'] + ' · ' + ago(q.createdAt)) : '')}</span></div>`;
     const rec = q.recommendation ? `<div class="rec"><b>Recommendation</b>${esc(q.recommendation)}</div>` : '';
     if (q.status === 'open' && pending[q.id]) {
       const p = pending[q.id];
@@ -1318,7 +1320,10 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       const kind = q.kind || 'Decision'; const sp = q.spec || {};
       const head = `<div class="q${keys ? ' big' : ''}">${meta}<h3>${esc(q.question)}</h3>${q.details ? `<div class="md">${md(q.details)}</div>` : ''}`;
       const del = `<button class="lnk${S.confirmQDelete === q.id ? ' danger' : ''}" data-qdelete="${esc(q.id)}" title="Remove without telling the agent (e.g. a duplicate)">${S.confirmQDelete === q.id ? 'Click again to delete' : 'Delete'}</button>`;
-      const dismiss = `<button class="lnk" data-qdismiss="${esc(q.id)}" title="Tell the agent you won't answer this">Dismiss</button>`;
+      const park = q.later
+        ? `<button class="lnk" data-qunlater="${esc(q.id)}" title="Move back to the inbox">Back to inbox</button>`
+        : `<button class="lnk" data-qlater="${esc(q.id)}" title="Move to the Later tab; the agent is told once not to wait for it${keys ? ' (L)' : ''}">For later</button>`;
+      const dismiss = `${park}<button class="lnk" data-qdismiss="${esc(q.id)}" title="Tell the agent you won't answer this">Dismiss</button>`;
       if (kind === 'Info') return `${head}${sp.text ? `<div class="info md">${md(sp.text)}</div>` : ''}<div class="row">${del}<span class="sp"></span><button class="btn sm pri" data-qack="${esc(q.id)}">Got it</button></div></div>`;
       const comment = `<textarea data-qtext="${esc(q.id)}" placeholder="${kind === 'TestPlan' ? 'What did not work? Notes on the open points (optional, ⌘/Ctrl+Enter sends)' : 'Optional comment (⌘/Ctrl+Enter sends)'}">${esc(qDrafts[q.id] || '')}</textarea>`;
       if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}<div class="row">${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">${kind === 'TestPlan' ? 'Send test results' : 'Send'}</button></div></div>`;
@@ -1369,23 +1374,25 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const tests = open.filter(isTest); const questions = open.filter((q) => !isTest(q));
     const cards = needsCards();
     const f = S.ifilter;
-    const flist = f === 'tests' ? tests : f === 'questions' ? questions : f === 'cards' ? [] : open;
+    const later = laterQuestions();
+    const flist = f === 'later' ? later : f === 'tests' ? tests : f === 'questions' ? questions : f === 'cards' ? [] : open;
     S.focusIdx = Math.min(S.focusIdx, Math.max(0, flist.length - 1));
     const sup = Object.entries(state.waitSupport || {});
     let body;
     if (focus && f !== 'cards') body = flist.length ? qHtml(flist[S.focusIdx], { keys: true, waiting: waitingFor(flist[S.focusIdx]) }) : '';
-    else body = (f !== 'questions' && f !== 'cards' && tests.length ? `<div class="qsec">Tests <span>${tests.length}</span></div><div class="tlist">${tests.map(testRow).join('')}</div>` : '')
-      + (f !== 'tests' && f !== 'cards' && questions.length ? `<div class="qsec">Questions <span>${questions.length}</span></div><div class="qgrid">${questions.map((q) => qHtml(q, { waiting: waitingFor(q) })).join('')}</div>` : '')
+    else body = (f !== 'questions' && f !== 'cards' && f !== 'later' && tests.length ? `<div class="qsec">Tests <span>${tests.length}</span></div><div class="tlist">${tests.map(testRow).join('')}</div>` : '')
+      + (f !== 'tests' && f !== 'cards' && f !== 'later' && questions.length ? `<div class="qsec">Questions <span>${questions.length}</span></div><div class="qgrid">${questions.map((q) => qHtml(q, { waiting: waitingFor(q) })).join('')}</div>` : '')
+      + (f === 'later' && later.length ? `<div class="qsec">For later <span>${later.length}</span></div><div class="qgrid">${later.map((q) => qHtml(q)).join('')}</div>` : '')
       + ((f === 'all' || f === 'cards') && cards.length ? `<div class="qsec">Cards <span>${cards.length}</span></div><div class="tlist">${cards.map(([t, k, why]) => `<button class="trow ncard" data-sel="${esc(t.id)}" title="Open ${esc(t.id)}"><i style="background:var(${k === 'blocked' || k === 'stopped' ? '--block' : k === 'review' ? '--rev' : '--doing'})"></i><span class="chip">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="muted">${esc(why)}</span></button>`).join('')}</div>` : '');
-    const emptyTxt = f === 'cards' ? 'No card needs you right now.' : f === 'tests' ? 'No tests wait for you.' : f === 'questions' ? 'No open questions.' : 'Nothing waits for you. New questions and test plans show up here; agents get your answers on their next step.';
+    const emptyTxt = f === 'later' ? 'Nothing parked. Use For later on a question to move it here.' : f === 'cards' ? 'No card needs you right now.' : f === 'tests' ? 'No tests wait for you.' : f === 'questions' ? 'No open questions.' : 'Nothing waits for you. New questions and test plans show up here; agents get your answers on their next step.';
     return `<div class="sh"><h2>Inbox</h2>${open.length + cards.length ? `<span class="cnt">${open.length + cards.length}</span>` : ''}
-      <span class="seg" style="margin-left:6px">${[['all', 'All', open.length + cards.length], ['questions', 'Questions', questions.length], ['tests', 'Tests', tests.length], ['cards', 'Cards', cards.length]].map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" data-ifilter="${k}">${l} <span style="opacity:.6">${n}</span></button>`).join('')}</span><span class="sp"></span>
+      <span class="seg" style="margin-left:6px">${[['all', 'All', open.length + cards.length], ['questions', 'Questions', questions.length], ['tests', 'Tests', tests.length], ['cards', 'Cards', cards.length], ['later', 'Later', later.length]].map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" data-ifilter="${k}">${l} <span style="opacity:.6">${n}</span></button>`).join('')}</span><span class="sp"></span>
       <span class="seg"><button class="${focus ? 'on' : ''}" data-mode="focus" title="One question at a time, with keyboard shortcuts">One by one</button><button class="${focus ? '' : 'on'}" data-mode="list">All</button></span>
       <button class="x" data-close aria-label="Close">✕</button></div>
     <div class="sb">
       ${waiters.map((w) => `<div class="wait"><span class="av">${avatar(w.askedBy || '?', w.project)}</span><div><b>${esc(w.askedBy || 'An agent')} is waiting for your answer</b><small>Answering lets it continue right away${w.until ? ` · waits until ${esc(time(Date.parse(w.until)))}` : ''}</small></div></div>`).join('')}
       ${acc.length >= 2 && f !== 'tests' ? `<div class="bulk"><span>${acc.length} questions have a recommendation</span><span class="sp"></span><button class="btn sm${S.confirmBulk ? ' pri' : ''}" id="acceptAll">${S.confirmBulk ? `Click again to accept all ${acc.length}` : 'Accept all recommendations'}</button></div>` : ''}
-      ${focus && flist.length ? `<div class="nav"><button class="btn sm" data-step="-1" aria-label="Previous question">↑</button><button class="btn sm" data-step="1" aria-label="Next question">↓</button><span>${S.focusIdx + 1} of ${flist.length}</span><span class="sp"></span><span class="keys"><span><span class="kbd">J</span> <span class="kbd">K</span> next</span><span><span class="kbd">1–9</span> pick</span><span><span class="kbd">A</span> <span class="kbd">R</span> accept / reject</span></span></div>` : ''}
+      ${focus && flist.length ? `<div class="nav"><button class="btn sm" data-step="-1" aria-label="Previous question">↑</button><button class="btn sm" data-step="1" aria-label="Next question">↓</button><span>${S.focusIdx + 1} of ${flist.length}</span><span class="sp"></span><span class="keys"><span><span class="kbd">J</span> <span class="kbd">K</span> next</span><span><span class="kbd">1–9</span> pick</span><span><span class="kbd">A</span> <span class="kbd">R</span> accept / reject</span><span><span class="kbd">L</span> ${f === 'later' ? 'back' : 'later'}</span></span></div>` : ''}
       ${body || `<div class="empty" style="margin:auto 0">${emptyTxt}</div>`}
       ${sent.length ? `<div class="sub">Answered · waiting for the agent</div><div class="qgrid">${sent.map((q) => qHtml(q)).join('')}</div>` : ''}
       ${history.length ? `<button class="hist-toggle" id="histToggle">${S.showHistory ? '▾' : '▸'} Received by agents (${history.length})</button>${S.showHistory ? `<div class="qgrid">${history.map((q) => qHtml(q)).join('')}</div>` : ''}` : ''}
@@ -1396,7 +1403,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
           : `<span class="ok">✓ ${esc(k)}: works${v.longestSec ? `, longest wait ${esc(Math.round(v.longestSec / 60))} min` : ''}</span>`).join('')}</div>` : ''}
     </div>`;
   }
-  const focusList = () => { const open = openQuestions(); const isTest = (q) => q.kind === 'TestPlan' && !pending[q.id]; return S.ifilter === 'tests' ? open.filter(isTest) : S.ifilter === 'questions' ? open.filter((q) => !isTest(q)) : open; };
+  const focusList = () => { if (S.ifilter === 'later') return laterQuestions(); const open = openQuestions(); const isTest = (q) => q.kind === 'TestPlan' && !pending[q.id]; return S.ifilter === 'tests' ? open.filter(isTest) : S.ifilter === 'questions' ? open.filter((q) => !isTest(q)) : open; };
 
   // ---------------------------------------------------------------- card details
   function detailHtml() {
@@ -1404,7 +1411,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     if (!t) { S.side = null; S.sel = null; return ''; }
     const col = STATUS[t.status];
     const kids = kidsOf(t.id);
-    const qOpen = openQuestions().filter((q) => q.taskId === t.id && q.kind !== 'TestPlan');
+    const qOpen = [...openQuestions(), ...laterQuestions()].filter((q) => q.taskId === t.id && q.kind !== 'TestPlan');
     const decisions = (state.questions || []).filter((q) => q.taskId === t.id && q.status !== 'open' && q.kind !== 'TestPlan').sort((a, b) => (b.answeredAt || '').localeCompare(a.answeredAt || ''));
     const plans = (state.questions || []).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const crit = checklist(t.description);
@@ -1860,7 +1867,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
 
   // question interactions (inbox and card details share them)
   $('#sideIn').addEventListener('click', (e) => {
-    const el = e.target.closest('[data-tpset],[data-tpall],[data-mc],[data-rkup],[data-rkdown],[data-rgrec],[data-qsubmit],[data-qack],[data-qretry],[data-qedit],[data-qdecide],[data-qopt],[data-qsend],[data-qreopen],[data-wreset],[data-qreceived],[data-qdelete],[data-qdismiss],[data-qhide]');
+    const el = e.target.closest('[data-tpset],[data-tpall],[data-mc],[data-rkup],[data-rkdown],[data-rgrec],[data-qsubmit],[data-qack],[data-qretry],[data-qedit],[data-qdecide],[data-qopt],[data-qsend],[data-qreopen],[data-wreset],[data-qreceived],[data-qdelete],[data-qdismiss],[data-qhide],[data-qlater],[data-qunlater]');
     if (!el) return;
     const ds = el.dataset;
     if (ds.tpset) {
@@ -1890,7 +1897,12 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     }
     else if (ds.qdismiss) op('dismiss', { id: ds.qdismiss }).catch(alertError);
     else if (ds.qhide) op('hideQuestion', { id: ds.qhide }).catch(alertError);
+    else if (ds.qlater) parkQuestion(ds.qlater, true);
+    else if (ds.qunlater) parkQuestion(ds.qunlater, false);
   });
+  function parkQuestion(id, on) {
+    op(on ? 'later' : 'unlater', { id }).then(() => toast(on ? `${id} moved to Later` : `${id} moved back to the inbox`, 'ok')).catch(alertError);
+  }
   $('#sideIn').addEventListener('input', (e) => {
     const t = e.target;
     if (t.id === 'decQ') { S.decQ = t.value; const pos = t.selectionStart; renderSide(); const n = $('#decQ'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } return; }
@@ -2035,6 +2047,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       if (k === 'j' || k === 'arrowdown') { S.focusIdx = (S.focusIdx + 1) % open.length; renderSide(); e.preventDefault(); return; }
       if (k === 'k' || k === 'arrowup') { S.focusIdx = (S.focusIdx - 1 + open.length) % open.length; renderSide(); e.preventDefault(); return; }
       if (pending[q.id]) return;
+      if (k === 'l' && q.kind !== 'Info') { parkQuestion(q.id, !q.later); return; }
       if ((k === 'a' || k === 'r') && q.recommendation && !STRUCTURED_KINDS.includes(q.kind) && q.kind !== 'Info') { sendAnswer(q.id, k === 'a' ? 'accept' : 'reject', draftOf(q.id)); return; }
       const n = Number(k);
       if (n >= 1 && n <= 9) {

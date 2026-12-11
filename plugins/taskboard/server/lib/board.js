@@ -312,16 +312,21 @@ function reachesCaller(state, m, a) {
 function pushMessage(state, m) {
   state.messages = Array.isArray(state.messages) ? state.messages : [];
   state.nextMid = state.nextMid || 1;
-  const msg = { id: `M-${state.nextMid++}`, kind: m.kind || 'message', project: m.project, to: str(m.to, 80) || null, taskId: m.taskId || null, text: str(m.text, 500).trim(), at: now(), delivered: false, deliveredAt: null };
+  const msg = { id: `M-${state.nextMid++}`, kind: m.kind || 'message', project: m.project, to: str(m.to, 80) || null, taskId: m.taskId || null, ...(m.qid ? { qid: m.qid } : {}), text: str(m.text, 500).trim(), at: now(), delivered: false, deliveredAt: null };
   state.messages.push(msg);
   // keep all undelivered, and the latest 100 delivered
   const done = state.messages.filter((x) => x.delivered);
   if (done.length > 100) { const drop = new Set(done.slice(0, done.length - 100).map((x) => x.id)); state.messages = state.messages.filter((x) => !drop.has(x.id)); }
   return msg;
 }
+/** A "parked for later" notice the agent has not received yet is no longer needed. */
+function dropLaterNotice(state, qid) {
+  if (!Array.isArray(state.messages)) return;
+  state.messages = state.messages.filter((m) => !(m.kind === 'later' && m.qid === qid && !m.delivered));
+}
 function messageText(m) {
   if (m.kind === 'pause') return m.text;
-  if (m.kind === 'budget') return m.text;
+  if (m.kind === 'budget' || m.kind === 'later') return m.text;
   return `Message from the user${m.to ? ` to ${m.to}` : ''}${m.taskId ? ` (${m.taskId})` : ''}: ${m.text}`;
 }
 /** Decision log of a project as Markdown (also written to DECISIONS.md on request). */
@@ -425,7 +430,7 @@ function deliver(state, q) {
 function qBrief(q) {
   return {
     id: q.id, externalId: q.externalId || null, kind: a2ui.legacyKind(q), question: q.question, taskId: q.taskId, status: q.status,
-    decision: q.decision || null, comment: q.comment || null, answer: q.answer, dismissed: !!q.dismissed,
+    decision: q.decision || null, comment: q.comment || null, answer: q.answer, dismissed: !!q.dismissed, later: !!q.later,
   };
 }
 
@@ -697,6 +702,7 @@ const ops = {
     const q = findByExternal(state, a.project, a.externalId);
     if (!q) throw new Error(`surface "${a.externalId}" not found`);
     q.hidden = true;
+    dropLaterNotice(state, q.id);
     return { id: q.id, deleted: true };
   },
 
@@ -751,8 +757,9 @@ const ops = {
       const r = structuredAnswer(q, decision, a.context, text);
       Object.assign(q, {
         status: 'answered', decision, comment: text || null, chosenOption: null, answer: r.summary, answerContext: r.context,
-        dismissed: false, answeredAt: now(), delivered: false, deliveredAt: null,
+        dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
       });
+      dropLaterNotice(state, q.id);
       // open points of a user test become findings on the card (once per test plan)
       const t = q.kind === 'TestPlan' && q.taskId && state.tasks[q.taskId];
       if (t && !q.findingsAdded && (r.context.open || []).length) {
@@ -769,15 +776,36 @@ const ops = {
       status: 'answered', decision, comment: text || null, chosenOption: option || null,
       answer: composeAnswer(q, decision, text, option),
       answerContext: { decision, ...(option ? { choice: option } : {}), ...(text ? { comment: text } : {}) },
-      dismissed: false, answeredAt: now(), delivered: false, deliveredAt: null,
+      dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
     });
+    dropLaterNotice(state, q.id);
     return qBrief(q);
   },
 
   /** Reopen an answered question (the user changed their mind). */
   reopen(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
-    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, dismissed: false, answeredAt: null, delivered: false, deliveredAt: null });
+    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, dismissed: false, later: null, answeredAt: null, delivered: false, deliveredAt: null });
+    return qBrief(q);
+  },
+
+  /** The user parks an open question in the Later tab. The asking agent is told once not to wait for it. */
+  later(state, a) {
+    const q = state.questions[resolveQid(state, a.id)];
+    if (q.status !== 'open') throw new Error(`${q.id} is already answered`);
+    if (q.later) return { ...qBrief(q), __noChange: true };
+    q.later = now();
+    const text = `The user parked ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${String(q.question).replace(/\s+/g, ' ').slice(0, 120)}" for later. Do not wait for it: continue with other work, or end your turn if nothing else is left. An answer reaches you automatically if the user gives one later.`;
+    pushMessage(state, { kind: 'later', project: q.project, to: q.askedBy, taskId: q.taskId || null, qid: q.id, text });
+    return qBrief(q);
+  },
+
+  /** Move a parked question back to the inbox (the agent is not told; an answer arrives as usual). */
+  unlater(state, a) {
+    const q = state.questions[resolveQid(state, a.id)];
+    if (!q.later) return { ...qBrief(q), __noChange: true };
+    q.later = null;
+    dropLaterNotice(state, q.id);
     return qBrief(q);
   },
 
@@ -789,13 +817,15 @@ const ops = {
 
   dismiss(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
-    Object.assign(q, { status: 'answered', decision: 'dismissed', answer: 'DISMISSED by the user without an answer. Decide yourself or ask in the chat.', dismissed: true, answeredAt: now(), delivered: false });
+    Object.assign(q, { status: 'answered', decision: 'dismissed', answer: 'DISMISSED by the user without an answer. Decide yourself or ask in the chat.', dismissed: true, later: null, answeredAt: now(), delivered: false });
+    dropLaterNotice(state, q.id);
     return qBrief(q);
   },
 
   hideQuestion(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
     q.hidden = true;
+    dropLaterNotice(state, q.id);
     return qBrief(q);
   },
 
@@ -836,7 +866,7 @@ const ops = {
       const mine = q.askerPid && pids.size ? (pids.has(q.askerPid) || (dead.has(q.askerPid) && sameProject)) : sameProject;
       if (!mine) continue;
       if (q.status === 'answered' && !q.delivered) answered++;
-      else if (q.status === 'open') open++;
+      else if (q.status === 'open' && !q.later) open++; // parked questions are not waited for
     }
     const messages = (state.messages || []).filter((m) => !m.delivered && reachesCaller(state, m, a)).length;
     return { answered, open, messages };
@@ -888,6 +918,8 @@ const ops = {
   markDelivered(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
     deliver(state, q);
+    // board_ask already told the agent the question is parked: the notice is not sent again
+    for (const m of state.messages || []) if (m.kind === 'later' && m.qid === q.id && !m.delivered) { m.delivered = true; m.deliveredAt = now(); }
     return qBrief(q);
   },
 

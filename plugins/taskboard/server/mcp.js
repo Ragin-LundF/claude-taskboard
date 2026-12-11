@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.18.1';
+const VERSION = '1.19.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -169,6 +169,10 @@ const TOOLS = [
           await node.op('markDelivered', { id: q.id });
           return `${q.id}${cur.externalId ? ` [${cur.externalId}]` : ''} — user answer: ${cur.answer}`;
         }
+        if (cur.later) {
+          await node.op('markDelivered', { id: q.id }); // the parked notice is not sent again
+          return `The user parked ${q.id} for later. Do not wait for it: continue with other work, or end your turn if nothing else is left. An answer reaches you automatically if the user gives one later.`;
+        }
         if (ctx.progressToken != null && Date.now() - lastProgress > 10000) {
           lastProgress = Date.now();
           send({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: ctx.progressToken, progress: Math.round((Date.now() - started) / 1000), message: 'waiting for the user on the taskboard' } });
@@ -205,7 +209,7 @@ const TOOLS = [
     },
     run: async (a) => {
       const r = await node.op('askMany', { ...withProject(a), askerPid: process.ppid });
-      const lines = r.questions.map((q) => `${q.id}${q.externalId ? ` [${q.externalId}]` : ''}: ${q.status === 'answered' ? `already answered → ${q.answer}` : q.existing ? 'open (updated)' : 'open (new)'}`);
+      const lines = r.questions.map((q) => `${q.id}${q.externalId ? ` [${q.externalId}]` : ''}: ${q.status === 'answered' ? `already answered → ${q.answer}` : q.later ? 'parked for later by the user' : q.existing ? 'open (updated)' : 'open (new)'}`);
       return `On the taskboard (${node.url}):\n${lines.join('\n')}\nAnswers are delivered automatically on your next turn, or call board_answers. Update your questions file when they arrive.`;
     },
   },
@@ -261,7 +265,7 @@ const TOOLS = [
       if (Array.isArray(a.ids) && a.ids.length) {
         const r = await node.op('questionStatus', { ids: a.ids, project: project.path });
         return r.questions.map((q) => (q.missing ? `${q.id}: not found on the board`
-          : `${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}"\n→ ${q.status === 'open' ? 'still open (no answer yet)' : q.answer}`)).join('\n\n');
+          : `${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}"\n→ ${q.status === 'open' ? (q.later ? 'parked for later by the user' : 'still open (no answer yet)') : q.answer}`)).join('\n\n');
       }
       const r = await node.op('takeAnswers', { pids: [process.ppid], project: project.path });
       const out = r.answers.length
@@ -269,7 +273,7 @@ const TOOLS = [
         : 'No new answers.';
       if (!a.includeOpen) return out;
       const l = await node.op('listQuestions', { project: project.path });
-      const open = l.questions.filter((q) => q.status === 'open');
+      const open = l.questions.filter((q) => q.status === 'open' && !q.later);
       return `${out}\n\nStill open (${open.length}):${open.length ? `\n${open.map((q) => `${q.id}${q.externalId ? ` [${q.externalId}]` : ''}: ${q.question}`).join('\n')}` : ' none'}`;
     },
   },

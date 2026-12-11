@@ -132,6 +132,7 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Delete a card | Hover → ✕ → click again to confirm, or **Delete card** while editing |
 | Answer questions | **Inbox** (`I`): test plans and questions in their own sections, filtered with *All / Questions / Tests*; all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
 | Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
+| Put a question aside | **For later** on a question (`L` one by one) moves it to the inbox's **Later** tab: it no longer counts in the inbox number or turns the button red, and the agent is told once not to wait for it. **Back to inbox** moves it back; you can also answer it right in the *Later* tab |
 | Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
 | Usage and limits | The rings in the header or `U` |
 | Version | Under the title, with a dot that is green while the board is live; also at the top of ⌘K |
