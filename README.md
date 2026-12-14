@@ -508,3 +508,6 @@ No build step and no dependencies: edit the files and restart your Claude sessio
 ## License
 
 [MIT](LICENSE) © 2026 Ragin-LundF
+
+## Links
+[![claude-taskboard on DevHunt](https://devhunt.org/badge/claude-taskboard.svg)](https://devhunt.org/tool/claude-taskboard)
