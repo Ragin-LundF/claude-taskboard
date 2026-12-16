@@ -324,6 +324,25 @@ function dropLaterNotice(state, qid) {
   if (!Array.isArray(state.messages)) return;
   state.messages = state.messages.filter((m) => !(m.kind === 'later' && m.qid === qid && !m.delivered));
 }
+/** Attachments the server checked (node.js): absolute path, path in the project, name, size, type. At most 5. */
+function cleanAttachments(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 5).filter((f) => f && typeof f.path === 'string' && f.path).map((f) => ({
+    path: str(f.path, 1000), rel: str(f.rel, 600) || null, name: str(f.name, 120) || 'file', size: Number(f.size) || 0, type: str(f.type, 80) || null,
+  }));
+}
+const attachLine = (files) => (files && files.length ? `Attached files (open them with Read): ${files.map((f) => f.path).join(', ')}` : '');
+function withFiles(text, files) { const l = attachLine(files); return l ? `${text}${text ? '\n' : ''}${l}` : text; }
+function noteText(n) {
+  return `The user left a note for this project on the taskboard (${n.id}${n.taskId ? `, about ${n.taskId}` : ''}): "${n.text}"\n`
+    + (n.attachments && n.attachments.length ? `${attachLine(n.attachments)}\n` : '')
+    + 'This is not a task card. Act on it when it fits: answer in your reply, change the work, or add a card with board_add if it is real work.';
+}
+/** Open notes the calling session may take (same matching as messages). */
+function notesFor(state, a) {
+  return Object.values(state.notes || {}).filter((n) => n.status === 'open' && !n.hidden && reachesCaller(state, n, a));
+}
+
 function messageText(m) {
   if (m.kind === 'pause') return m.text;
   if (m.kind === 'budget' || m.kind === 'later') return m.text;
@@ -753,11 +772,13 @@ const ops = {
     const decision = ['accept', 'reject', 'option', 'answer', 'submit', 'acknowledge'].includes(a.decision) ? a.decision : 'answer';
     const text = str(a.text != null ? a.text : a.answer, 4000).trim();
     const option = str(a.option, 300).trim();
+    const files = cleanAttachments(a.attachments);
+    const ctxFiles = files.length ? { attachments: files.map((f) => f.path) } : {};
     if (decision === 'submit' || decision === 'acknowledge') {
       const r = structuredAnswer(q, decision, a.context, text);
       Object.assign(q, {
-        status: 'answered', decision, comment: text || null, chosenOption: null, answer: r.summary, answerContext: r.context,
-        dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
+        status: 'answered', decision, comment: text || null, chosenOption: null, answer: withFiles(r.summary, files), answerContext: { ...r.context, ...ctxFiles },
+        attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
       });
       dropLaterNotice(state, q.id);
       // open points of a user test become findings on the card (once per test plan)
@@ -765,18 +786,18 @@ const ops = {
       if (t && !q.findingsAdded && (r.context.open || []).length) {
         const labels = {}; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((it, j) => { labels[`${i + 1}.${j + 1}`] = it.label; }));
         const round = Object.values(state.questions).filter((x) => x.taskId === t.id && x.kind === 'TestPlan' && !x.hidden).length;
-        addFindings(t, r.context.open.map((id, i) => ({ text: `${id} ${labels[id] || ''}`.trim() + (i === 0 && r.context.comment ? ` (comment: ${r.context.comment})` : ''), severity: 'medium' })), 'user test', round);
+        addFindings(t, r.context.open.map((id, i) => ({ text: `${id} ${labels[id] || ''}`.trim() + (i === 0 && r.context.comment ? ` (comment: ${r.context.comment})` : '') + (i === 0 && files.length ? ` (files: ${files.map((f) => f.path).join(', ')})` : ''), severity: 'medium' })), 'user test', round);
         q.findingsAdded = true;
       }
       return qBrief(q);
     }
-    if (decision === 'answer' && !text) throw new Error('answer text is required');
+    if (decision === 'answer' && !text && !files.length) throw new Error('answer text is required');
     if (decision === 'option' && !option) throw new Error('option is required');
     Object.assign(q, {
       status: 'answered', decision, comment: text || null, chosenOption: option || null,
-      answer: composeAnswer(q, decision, text, option),
-      answerContext: { decision, ...(option ? { choice: option } : {}), ...(text ? { comment: text } : {}) },
-      dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
+      answer: withFiles(composeAnswer(q, decision, text || (decision === 'answer' ? 'See the attached files.' : ''), option), files),
+      answerContext: { decision, ...(option ? { choice: option } : {}), ...(text ? { comment: text } : {}), ...ctxFiles },
+      attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
     });
     dropLaterNotice(state, q.id);
     return qBrief(q);
@@ -785,7 +806,7 @@ const ops = {
   /** Reopen an answered question (the user changed their mind). */
   reopen(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
-    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, dismissed: false, later: null, answeredAt: null, delivered: false, deliveredAt: null });
+    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, attachments: [], dismissed: false, later: null, answeredAt: null, delivered: false, deliveredAt: null });
     return qBrief(q);
   },
 
@@ -868,7 +889,7 @@ const ops = {
       if (q.status === 'answered' && !q.delivered) answered++;
       else if (q.status === 'open' && !q.later) open++; // parked questions are not waited for
     }
-    const messages = (state.messages || []).filter((m) => !m.delivered && reachesCaller(state, m, a)).length;
+    const messages = (state.messages || []).filter((m) => !m.delivered && reachesCaller(state, m, a)).length + (a.withNotes ? notesFor(state, a).length : 0);
     return { answered, open, messages };
   },
 
@@ -943,7 +964,48 @@ const ops = {
       m.delivered = true; m.deliveredAt = now();
       msgs.push({ id: m.id, kind: m.kind, text: messageText(m) });
     }
+    // notes only at natural points (end of a turn, the user's next prompt, board_wait), never mid-step
+    if (a.withNotes) {
+      for (const n of notesFor(state, a)) {
+        const busy = Object.values(state.tasks).find((t) => t.project === n.project && t.status === 'in_progress' && (t.work || []).some((w) => w.pid && pids.has(w.pid)));
+        Object.assign(n, { status: 'received', receivedAt: now(), receivedBy: str(a.agentType || (busy && busy.assignee), 80) || null });
+        msgs.push({ id: n.id, kind: 'note', text: noteText(n) });
+      }
+    }
     return { answers: out, messages: msgs };
+  },
+
+  // ---- notes: the user leaves a note for a project; an agent takes it at a natural point ----
+
+  addNote(state, a) {
+    if (!state.projects[a.project]) throw new Error('Project not found on the board');
+    const files = cleanAttachments(a.attachments);
+    const text = str(a.text, 4000).trim();
+    if (!text && !files.length) throw new Error('note text is required');
+    state.notes = state.notes && typeof state.notes === 'object' ? state.notes : {};
+    state.nextNid = state.nextNid || 1;
+    const id = `N-${state.nextNid++}`;
+    const taskId = a.taskId ? resolveId(state, a.taskId) : null;
+    state.notes[id] = { id, project: a.project, text: text || 'See the attached files.', to: str(a.to, 80).trim() || null, taskId, attachments: files, createdAt: now(), status: 'open', receivedBy: null, receivedAt: null, hidden: false };
+    return { ...state.notes[id] };
+  },
+
+  editNote(state, a) {
+    const n = (state.notes || {})[String(a.id || '').toUpperCase()];
+    if (!n || n.hidden) throw new Error(`Note ${a.id} not found`);
+    if (n.status !== 'open') throw new Error(`${n.id} was already received by ${n.receivedBy || 'an agent'}`);
+    const text = str(a.text, 4000).trim();
+    if (!text) throw new Error('note text is required');
+    n.text = text;
+    return { ...n };
+  },
+
+  hideNote(state, a) {
+    const n = (state.notes || {})[String(a.id || '').toUpperCase()];
+    if (!n) throw new Error(`Note ${a.id} not found`);
+    if (n.hidden) return { __noChange: true };
+    n.hidden = true;
+    return { id: n.id, hidden: true };
   },
 
   add(state, a) {
@@ -1058,6 +1120,7 @@ const ops = {
     const qids = Object.values(state.questions || {}).filter((q) => q.project === p).map((q) => q.id);
     for (const id of qids) delete state.questions[id];
     for (const [k, w] of Object.entries(state.waiters || {})) if (w.project === p) delete state.waiters[k];
+    for (const [k, n] of Object.entries(state.notes || {})) if (n.project === p) delete state.notes[k];
     const name = state.projects[p].name;
     delete state.projects[p];
     return { removed: p, name, tasks: ids.length, questions: qids.length };

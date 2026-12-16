@@ -8,6 +8,7 @@
  *     Claude Code process id, falling back to the project).
  *     - Stop: the agent continues with the answers instead of stopping.
  *     - UserPromptSubmit: answers are added as context to the user's next prompt.
+ *     Notes the user left for the project (1.20) arrive only on Stop and UserPromptSubmit.
  *  2. Question nudge (Stop only): if the turn ends with questions for the user, the project has
  *     open work on the board and none of them were pushed, the agent is sent back ONCE to push
  *     them with board_ask_many. Disable with TASKBOARD_QUESTION_NUDGE=0.
@@ -100,7 +101,9 @@ async function main() {
 
   const pids = ancestorPids();
   try { const sessions = require(path.join(__dirname, '..', 'server', 'lib', 'sessions')); sessions.register(input.session_id, sessions.claudePid(), input.cwd); } catch {}
-  const res = await op('takeAnswers', { pids, project: proj.path, agentType: input.agent_type || input.subagent_type || null });
+  // notes from the user only at natural points (end of a turn, the next prompt), never after a single tool call
+  const withNotes = event === 'Stop' || event === 'UserPromptSubmit';
+  const res = await op('takeAnswers', { pids, project: proj.path, agentType: input.agent_type || input.subagent_type || null, withNotes });
   const answers = (res && res.answers) || [];
   const messages = (res && res.messages) || [];
   if (answers.length || messages.length) {

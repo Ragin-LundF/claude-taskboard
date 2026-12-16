@@ -2,6 +2,23 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.20.0
+
+- **Attach files to answers.** Drop screenshots or files on a question, paste a screenshot into the
+  comment field, or click **Attach**. Works for questions, test results and notes: up to 5 files,
+  10 MB each (images, PDF, text and logs). The agent gets the file paths with your answer and opens
+  the files with Read. Files are kept in the project in `.taskboard/attachments/`, which stays out
+  of git by itself.
+- **Notes to the project.** A new **Notes** tab in the inbox (or `W` on the board) lets you leave a
+  note or a question that is not a task, optionally for one agent. An agent picks it up when it
+  finishes its current step or with your next prompt, never in the middle of a step. The note then
+  shows who received it. Notes cost no tokens until they are delivered.
+- **Inbox as a window.** Dock the inbox to the left or right (the board moves aside and stays
+  usable), drag it by its header to place it anywhere, resize it by its edges, or center it again
+  (double-click the header). The inbox remembers where it was. Other panels stay centered; phones
+  keep the bottom sheet.
+- No tool or skill text grew.
+
 ## 1.19.0
 
 - **Questions for later.** *For later* on a question (key `L` in *One by one*) moves it to a new

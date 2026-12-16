@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.19.0';
+const VERSION = '1.20.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -354,14 +354,14 @@ async function boardWait(a, ctx) {
   const pids = [process.ppid];
   // messages and pause: board_wait also waits while the user paused this agent, and returns for messages
   const takeAll = async () => {
-    const r = await node.op('takeAnswers', { pids, project: project.path });
+    const r = await node.op('takeAnswers', { pids, project: project.path, withNotes: true });
     const parts = [];
     if (r.answers.length) parts.push(`The user answered on the taskboard:\n${r.answers.map((q) => `- ${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}" → ${q.answer}`).join('\n')}`);
     for (const m of r.messages || []) parts.push(m.text);
     return parts.join('\n');
   };
   let paused = (await node.op('pauseState', { pids, project: project.path })).paused;
-  let pend = await node.op('pendingFor', { pids, project: project.path });
+  let pend = await node.op('pendingFor', { pids, project: project.path, withNotes: true });
   if (!paused && (pend.answered || pend.messages)) return `${await takeAll()}\nContinue the work.`;
   if (!pend.open && !paused) return 'You have no open questions on the board, so there is nothing to wait for. Continue the work or end your turn.';
 
@@ -378,7 +378,7 @@ async function boardWait(a, ctx) {
         if (Date.now() - me.started < minutes * 60000 * 0.9) await recordCut(client, me.started);
         return 'Waiting was cancelled.';
       }
-      pend = await node.op('pendingFor', { pids, project: project.path });
+      pend = await node.op('pendingFor', { pids, project: project.path, withNotes: true });
       const nowPaused = (await node.op('pauseState', { pids, project: project.path })).paused;
       if (paused && !nowPaused) {
         await node.op('waitOk', { client, afterMs: Date.now() - me.started });

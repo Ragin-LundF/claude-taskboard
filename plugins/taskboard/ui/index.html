@@ -498,7 +498,70 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .tip{position:fixed;z-index:95;pointer-events:none;background:#2b323c;border:1px solid #3a434f;border-radius:8px;padding:6px 9px;font-size:12px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 </style>
 <div class="scrim" id="scrim" data-close></div>
-<aside class="side glass" id="side" role="dialog" aria-modal="true" aria-label="Panel"><div id="sideIn" style="display:contents"></div></aside>
+<aside class="side glass" id="side" role="dialog" aria-modal="true" aria-label="Panel"><div id="sideIn" style="display:contents"></div><i class="rz" data-rz="n"></i><i class="rz" data-rz="s"></i><i class="rz" data-rz="e"></i><i class="rz" data-rz="w"></i><i class="rz" data-rz="ne"></i><i class="rz" data-rz="nw"></i><i class="rz" data-rz="se"></i><i class="rz" data-rz="sw"></i></aside>
+<input type="file" id="attIn" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.log,.json,.csv">
+<div class="lbox" id="lbox" role="dialog" aria-label="Attachment"><img alt=""><span class="muted" id="lboxName"></span></div>
+
+<style>
+/* 1.20: Inbox window (move, resize, dock left / right) */
+.side.win{transform:none;transition:opacity .15s;border-radius:14px}
+.side.win.on{transform:none}
+.side.win.anim{transition:opacity .15s,left .15s,top .15s,width .15s,height .15s}
+.side.ibx .sh,.side.win .sh{cursor:move;user-select:none}
+.side.win.dragging,.side.win.dragging *{user-select:none}
+.side .rz{display:none;position:absolute;z-index:3}
+.side.win .rz{display:block}
+.rz[data-rz=n],.rz[data-rz=s]{left:14px;right:14px;height:6px;cursor:ns-resize}.rz[data-rz=n]{top:0}.rz[data-rz=s]{bottom:0}
+.rz[data-rz=e],.rz[data-rz=w]{top:14px;bottom:14px;width:7px;cursor:ew-resize}.rz[data-rz=e]{right:0}.rz[data-rz=w]{left:0}
+.rz[data-rz=ne],.rz[data-rz=nw],.rz[data-rz=se],.rz[data-rz=sw]{width:14px;height:14px}
+.rz[data-rz=ne]{top:0;right:0;cursor:nesw-resize}.rz[data-rz=sw]{bottom:0;left:0;cursor:nesw-resize}
+.rz[data-rz=nw]{top:0;left:0;cursor:nwse-resize}.rz[data-rz=se]{bottom:0;right:0;cursor:nwse-resize}
+.rz[data-rz=se]::after{content:"";position:absolute;right:6px;bottom:6px;width:7px;height:7px;border-right:2px solid var(--line2);border-bottom:2px solid var(--line2);border-radius:0 0 3px 0}
+.side.win.wl .rz:not([data-rz=e]),.side.win.wr .rz:not([data-rz=w]){display:none}
+.winb{display:inline-flex;gap:2px;flex:none}
+.winb button{border:0;background:none;color:var(--fnt);width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center}
+.winb button:hover{color:var(--ink);background:var(--raise)}
+.winb button.on{color:var(--ink);background:var(--hi)}
+.side.win .sh{flex-wrap:wrap;row-gap:6px;flex:none;align-content:flex-start}
+@media (max-width:700px){.winb{display:none}}
+/* docked Inbox: the board gets narrower, so its own width (not the window's) picks the compact header and lanes */
+.app.docked{container-type:inline-size}
+@container (max-width:1336px){.app.docked .crew .n{display:none}}
+@container (max-width:1236px){.app.docked .ring small,.app.docked .hud .wk{display:none}}
+@container (max-width:1036px){.app.docked .hud,.app.docked .crew .n{display:none}}
+@container (max-width:836px){.app.docked .rings,.app.docked .crew{display:none}.app.docked .find{max-width:none}}
+@container (max-width:616px){.app.docked .proj{flex:0 1 auto}.app.docked .brand .bt,.app.docked .find .kbd,.app.docked .proj .kbd,.app.docked .inbox-btn .lbl{display:none}.app.docked .topbar{gap:6px}.app.docked .proj{max-width:150px}}
+@container (max-width:1076px){.app.docked .board{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(280px,1fr);overflow-x:auto;scroll-snap-type:x mandatory}.app.docked .col{scroll-snap-align:start}}
+@media (prefers-reduced-motion:reduce){.side.win.anim{transition:none}}
+/* 1.20: attachments */
+.atts{display:flex;flex-wrap:wrap;gap:6px}
+.att{display:inline-flex;align-items:center;gap:6px;max-width:240px;height:34px;padding:0 4px 0 3px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:12.5px;color:var(--mut);text-decoration:none}
+.att:hover{border-color:var(--line2);color:var(--ink)}
+.att img,.att .fi{width:28px;height:28px;border-radius:5px;object-fit:cover;flex:none;background:var(--raise)}
+.att .fi{display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:var(--fnt);text-transform:uppercase}
+.att .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att small{color:var(--fnt);flex:none}
+.att .x{width:22px;height:22px;font-size:12px}
+.att.up{opacity:.7}
+.q.dropping,.tpfoot.dropping,.ncomp.dropping{outline:2px dashed var(--doing);outline-offset:2px}
+.dropnote{display:none;font-size:12.5px;color:var(--doing)}
+.dropping .dropnote{display:block}
+.lbox{position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.82);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;cursor:zoom-out}
+.lbox.open{display:flex}
+.lbox img{max-width:100%;max-height:calc(100% - 30px);border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+/* 1.20: notes */
+.ncomp{border:1px solid var(--line);border-radius:14px;background:var(--raise);padding:12px;display:grid;gap:8px}
+.ncomp textarea,.note textarea{width:100%;min-height:70px;resize:vertical;border-radius:9px;border:1px solid var(--line);background:var(--field);padding:8px 10px;outline:none;font-size:14px}
+.ncomp textarea:focus,.note textarea:focus{border-color:var(--act)}
+.ncomp .row,.note .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ncomp select{height:28px;border-radius:6px;border:1px solid var(--line);background:var(--field);padding:0 6px;font-size:13px;max-width:200px}
+.note{border:1px solid var(--line);border-radius:12px;background:var(--raise);padding:10px 12px;display:grid;gap:8px}
+.note .meta{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--fnt);flex-wrap:wrap}
+.note .meta .when{margin-left:auto}
+.note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45}
+.note .dot{width:8px;height:8px;border-radius:50%;background:var(--doing);display:inline-block}
+.note.got .dot{background:var(--done)}
+</style>
 
 <style>
 .pop{position:fixed;z-index:60;padding:10px;display:none;background:linear-gradient(160deg,rgba(36,37,42,.94),rgba(16,16,19,.96))}
@@ -625,7 +688,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.19.0';
+  const UI_VERSION = '1.20.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -658,8 +721,10 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     usageAll: store.get('usageAll', '0') === '1', archAll: store.get('archAll', '0') === '1',
     lane: store.get('lane', 'in_progress'), dock: store.get('dock', '0') === '1', confirmArch: false,
     adding: false, focusAdd: false, showHistory: false, confirmBulk: false, confirmDelete: null, confirmQDelete: null,
+    noteDraft: '', noteProject: null, noteTo: '', noteEdit: null, noteEditText: null,
   };
   const qDrafts = {};
+  const qAtt = {}; // 1.20: files attached to a draft answer (by question id) or to the note being written ('note')
   const qInput = {};
   const pending = {};
   const checked = new Set();
@@ -695,6 +760,135 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     return Math.floor(s / 86400) + 'd ago';
   }
   const when = (iso) => { if (!iso) return ''; const d = new Date(iso); const today = d.toDateString() === new Date().toDateString(); return (today ? '' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ') + time(d.getTime()); };
+
+  // ---------------------------------------------------------------- 1.20: attachments (stored in the project, agents open them with Read)
+  const ATT_EXT = /\.(png|jpe?g|gif|webp|pdf|txt|md|log|json|csv)$/i;
+  const ATT_LIMITS = 'Up to 5 files, 10 MB each: images, PDF, text and logs.';
+  const isImg = (f) => /\.(png|jpe?g|gif|webp)$/i.test(f.name || '');
+  const kb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  const fileUrl = (project, f) => `/api/file?project=${encodeURIComponent(project)}&rel=${encodeURIComponent(f.rel || f.path)}`;
+  let attSeq = 0; let attTarget = null;
+  const attProject = (key) => (key === 'note' ? noteProject() : (qById(key) || {}).project);
+  function uploadFiles(key, files) {
+    const project = attProject(key);
+    if (!project) { toast('Choose a project first', 'err'); return; }
+    const list = qAtt[key] = qAtt[key] || [];
+    for (const file of [...files]) {
+      const name = file.name && !/^image\.\w+$/.test(file.name) ? file.name : `screenshot.${((file.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
+      if (list.length >= 5) { toast(ATT_LIMITS, 'err'); break; }
+      if (!ATT_EXT.test(name)) { toast(`${name}: this file type is not supported. ${ATT_LIMITS}`, 'err'); continue; }
+      if (file.size > 10 * 1048576) { toast(`${name} is larger than 10 MB`, 'err'); continue; }
+      const item = { id: ++attSeq, name, size: file.size, up: true, project };
+      list.push(item);
+      fetch(`/api/upload?project=${encodeURIComponent(project)}&name=${encodeURIComponent(name)}`, { method: 'POST', headers: { 'x-taskboard': '1', 'content-type': 'application/octet-stream' }, body: file })
+        .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); Object.assign(item, j.result, { up: false }); })
+        .catch((e) => { const l = qAtt[key] || []; const i = l.indexOf(item); if (i >= 0) l.splice(i, 1); toast(`Could not attach ${name}: ${e.message}`, 'err'); })
+        .finally(() => renderSide());
+    }
+    renderSide();
+  }
+  function dropAtt(key, id) {
+    const l = qAtt[key] || []; const i = l.findIndex((x) => x.id === id); if (i < 0) return;
+    const [f] = l.splice(i, 1); renderSide();
+    if (f.path) op('dropUpload', { project: f.project, path: f.path }).catch(() => {});
+  }
+  const attReady = (key) => (qAtt[key] || []).filter((f) => !f.up && f.path).map((f) => ({ path: f.path }));
+  const attBusy = (key) => (qAtt[key] || []).some((f) => f.up);
+  function attChip(project, f, key) {
+    const icon = isImg(f) && !f.up && (f.rel || f.path) ? `<img src="${esc(fileUrl(project, f))}" alt="">` : `<span class="fi">${f.up ? '<span class="spin"></span>' : esc(String(f.name || '').split('.').pop().slice(0, 4))}</span>`;
+    const inner = `${icon}<span class="nm">${esc(f.name)}</span><small>${esc(kb(f.size || 0))}</small>`;
+    if (key) return `<span class="att${f.up ? ' up' : ''}" title="${esc(f.up ? 'Uploading…' : f.name)}">${inner}<button class="x" data-attx="${esc(key)}" data-i="${f.id}" aria-label="Remove ${esc(f.name)}" title="Remove">✕</button></span>`;
+    return isImg(f) ? `<button class="att" data-attview="${esc(fileUrl(project, f))}" data-name="${esc(f.name)}" title="${esc(f.path || f.name)}">${inner}</button>`
+      : `<a class="att" href="${esc(fileUrl(project, f))}" target="_blank" rel="noopener" title="${esc(f.path || f.name)}">${inner}</a>`;
+  }
+  const attDraftHtml = (key) => { const l = qAtt[key] || []; return l.length ? `<div class="atts">${l.map((f) => attChip(f.project, f, key)).join('')}</div>` : ''; };
+  const attViewHtml = (project, list) => (list && list.length ? `<div class="atts">${list.map((f) => attChip(project, f)).join('')}</div>` : '');
+  const attBtn = (key) => `<button class="lnk" data-attach="${esc(key)}" title="Attach screenshots or files; drop or paste them here too">Attach</button>`;
+  const DROP_NOTE = `<div class="dropnote">Drop to attach · ${ATT_LIMITS}</div>`;
+  function viewImage(url, name) { const b = $('#lbox'); b.querySelector('img').src = url; $('#lboxName').textContent = name || ''; b.classList.add('open'); }
+  const closeImage = () => { const b = $('#lbox'); b.classList.remove('open'); b.querySelector('img').removeAttribute('src'); };
+
+  // ---------------------------------------------------------------- 1.20: notes to the project (an agent takes them at a natural point)
+  const noteList = () => (state.notes || []).filter((n) => !n.hidden && inProject(n.project)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const notesWaiting = () => noteList().filter((n) => n.status === 'open');
+  const noteProject = () => (state.projects[S.project] ? S.project : state.projects[S.noteProject] ? S.noteProject : (Object.keys(state.projects)[0] || null));
+  function projectAgents(p) { const set = new Set(); for (const t of state.tasks) if (t.project === p && t.assignee && !t.archived) set.add(t.assignee); return [...set].sort(); }
+  function notesHtml() {
+    const p = noteProject(); const multi = !state.projects[S.project]; const agents = p ? projectAgents(p) : [];
+    const hasFiles = (qAtt.note || []).length > 0;
+    const comp = `<div class="ncomp" data-drop="note"><textarea id="noteIn" maxlength="4000" placeholder="A note or question for the project. An agent picks it up when it finishes its current step.">${esc(S.noteDraft || '')}</textarea>
+      ${attDraftHtml('note')}${DROP_NOTE}
+      <div class="row">${multi && p ? `<select id="noteProj" aria-label="Project" ${hasFiles ? 'disabled title="Remove the files to choose another project"' : ''}>${Object.entries(state.projects).map(([k, v]) => `<option value="${esc(k)}" ${k === p ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>` : ''}
+        <select id="noteTo" aria-label="Agent"><option value="">Any agent</option>${agents.map((a) => `<option ${S.noteTo === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select>
+        ${attBtn('note')}<span class="sp"></span><button class="btn sm pri" data-notesend ${p ? '' : 'disabled'} title="⌘/Ctrl+Enter">Send note</button></div></div>`;
+    const list = noteList();
+    return comp + (list.length ? list.map(noteHtml).join('') : `<div class="empty">No notes yet. A note is for anything that is not a task: a remark, a question to the project, a hint from a test.</div>`);
+  }
+  function noteHtml(n) {
+    const got = n.status !== 'open'; const edit = S.noteEdit === n.id && !got;
+    const meta = `<div class="meta"><span class="chip">${esc(n.id)}</span>${S.project === '__all' && state.projects[n.project] ? `<span class="chip">${esc(state.projects[n.project].name)}</span>` : ''}${n.to ? `<span>to ${esc(n.to)}</span>` : ''}${n.taskId && taskById(n.taskId) ? `<button class="chip" data-sel="${esc(n.taskId)}">${esc(n.taskId)}</button>` : ''}
+      <span class="when"><span class="dot"></span> ${got ? `received by ${esc(n.receivedBy || 'an agent')} · ${esc(ago(n.receivedAt))}` : `waiting for an agent · ${esc(ago(n.createdAt))}`}</span></div>`;
+    const body = edit ? `<textarea id="noteEd" maxlength="4000">${esc(S.noteEditText != null ? S.noteEditText : n.text)}</textarea>` : `<p>${esc(n.text)}</p>`;
+    const acts = edit ? `<button class="lnk" data-notecancel>Cancel</button><button class="btn sm pri" data-notesave="${esc(n.id)}">Save</button>`
+      : `${got ? '' : `<button class="lnk" data-noteedit="${esc(n.id)}">Edit</button>`}<button class="lnk" data-noterm="${esc(n.id)}" title="${got ? 'Remove from the board' : 'Withdraw the note; no agent gets it'}">Remove</button>`;
+    return `<div class="note${got ? ' got' : ''}">${meta}${body}${attViewHtml(n.project, n.attachments)}<div class="row"><span class="sp"></span>${acts}</div></div>`;
+  }
+  function sendNote() {
+    const p = noteProject(); const text = (S.noteDraft || '').trim(); const files = attReady('note');
+    if (!p) return;
+    if (attBusy('note')) { toast('Wait until the files are attached', 'info'); return; }
+    if (!text && !files.length) { const i = $('#noteIn'); if (i) i.focus(); return; }
+    op('addNote', { project: p, text, to: S.noteTo || null, ...(files.length ? { attachments: files } : {}) })
+      .then((n) => { S.noteDraft = ''; delete qAtt.note; renderSide(); toast(`${n.id} saved; an agent picks it up when it finishes its current step`, 'ok'); }).catch(alertError);
+  }
+  function saveNote(id) {
+    const text = (S.noteEditText != null ? S.noteEditText : '').trim();
+    if (!text) { S.noteEdit = null; S.noteEditText = null; renderSide(); return; }
+    op('editNote', { id, text }).then(() => { S.noteEdit = null; S.noteEditText = null; renderSide(); toast(`${id} saved`, 'ok'); }).catch(alertError);
+  }
+  function openNotes() { S.ifilter = 'notes'; store.set('inboxFilter', 'notes'); openSide('inbox'); setTimeout(() => { const i = $('#noteIn'); if (i) i.focus(); }, 30); }
+
+  // ---------------------------------------------------------------- 1.20: Inbox window (center, docked left / right, or free)
+  const WIN_MIN_W = 340; const WIN_MIN_H = 300; const WIN_M = 12;
+  let win = (() => { try { return { mode: 'center', dw: 420, ...JSON.parse(store.get('inboxWin', '{}')) }; } catch { return { mode: 'center', dw: 420 }; } })();
+  const narrow = () => matchMedia('(max-width:700px)').matches;
+  const winOn = () => S.side === 'inbox' && win.mode !== 'center' && !narrow();
+  const saveWin = () => store.set('inboxWin', JSON.stringify(win));
+  function winRect() {
+    const vw = innerWidth; const vh = innerHeight;
+    if (win.mode === 'left' || win.mode === 'right') {
+      const w = Math.round(Math.max(Math.min(win.dw || 420, vw - 2 * WIN_M), Math.min(WIN_MIN_W, vw - 2 * WIN_M)));
+      return { x: win.mode === 'left' ? WIN_M : vw - w - WIN_M, y: WIN_M, w, h: vh - 2 * WIN_M };
+    }
+    const w = Math.round(Math.max(Math.min(win.fw || 560, vw - 2 * WIN_M), Math.min(WIN_MIN_W, vw - 2 * WIN_M)));
+    const h = Math.round(Math.max(Math.min(win.fh || 620, vh - 2 * WIN_M), Math.min(WIN_MIN_H, vh - 2 * WIN_M)));
+    const x = Math.round(Math.min(Math.max(win.fx ?? (vw - w) / 2, WIN_M), vw - w - WIN_M));
+    const y = Math.round(Math.min(Math.max(win.fy ?? (vh - h) / 2, WIN_M), vh - h - WIN_M));
+    return { x, y, w, h };
+  }
+  function applyWin() {
+    const el = $('#side'); const on = winOn() && el.classList.contains('on');
+    el.classList.toggle('ibx', S.side === 'inbox' && !narrow()); el.classList.toggle('win', on); el.classList.toggle('wl', on && win.mode === 'left'); el.classList.toggle('wr', on && win.mode === 'right');
+    el.setAttribute('aria-modal', on ? 'false' : 'true');
+    const app = $('#app'); app.style.paddingLeft = app.style.paddingRight = ''; app.classList.toggle('docked', on && (win.mode === 'left' || win.mode === 'right'));
+    if (!on) { el.style.left = el.style.top = el.style.width = el.style.height = ''; return; }
+    const r = winRect(); Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+    // docked: the board moves aside instead of hiding under the Inbox
+    if (win.mode === 'left') app.style.paddingLeft = `${r.w + 2 * WIN_M}px`;
+    if (win.mode === 'right') app.style.paddingRight = `${r.w + 2 * WIN_M}px`;
+    $('#scrim').classList.remove('on'); // docked or free: the board stays usable
+  }
+  function setWin(mode) {
+    win.mode = mode; saveWin();
+    const el = $('#side'); el.classList.add('anim'); setTimeout(() => el.classList.remove('anim'), 200);
+    renderSide();
+  }
+  const WIN_ICONS = {
+    left: '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><rect x="3.5" y="4.5" width="3.5" height="7" rx=".5" fill="currentColor" stroke="none"/></svg>',
+    center: '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><rect x="5" y="5" width="6" height="6" rx=".5" fill="currentColor" stroke="none"/></svg>',
+    right: '<svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><rect x="9" y="4.5" width="3.5" height="7" rx=".5" fill="currentColor" stroke="none"/></svg>',
+  };
+  const winButtons = () => `<span class="winb">${[['left', 'Dock left (the board stays usable)'], ['center', 'Center'], ['right', 'Dock right (the board stays usable)']].map(([m, t]) => `<button class="${win.mode === m ? 'on' : ''}" data-win="${m}" title="${t}" aria-label="${t}">${WIN_ICONS[m]}</button>`).join('')}</span>`;
   // ---------------------------------------------------------------- 1.18: messages, diffs, decisions, day summary, away strip
   function sendMsg() {
     const i = $('#msgIn'); if (!i || !i.value.trim()) return;
@@ -1318,7 +1512,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     }
     if (q.status === 'open') {
       const kind = q.kind || 'Decision'; const sp = q.spec || {};
-      const head = `<div class="q${keys ? ' big' : ''}">${meta}<h3>${esc(q.question)}</h3>${q.details ? `<div class="md">${md(q.details)}</div>` : ''}`;
+      const head = `<div class="q${keys ? ' big' : ''}"${kind !== 'Info' ? ` data-drop="${esc(q.id)}"` : ''}>${meta}<h3>${esc(q.question)}</h3>${q.details ? `<div class="md">${md(q.details)}</div>` : ''}`;
       const del = `<button class="lnk${S.confirmQDelete === q.id ? ' danger' : ''}" data-qdelete="${esc(q.id)}" title="Remove without telling the agent (e.g. a duplicate)">${S.confirmQDelete === q.id ? 'Click again to delete' : 'Delete'}</button>`;
       const park = q.later
         ? `<button class="lnk" data-qunlater="${esc(q.id)}" title="Move back to the inbox">Back to inbox</button>`
@@ -1326,24 +1520,24 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       const dismiss = `${park}<button class="lnk" data-qdismiss="${esc(q.id)}" title="Tell the agent you won't answer this">Dismiss</button>`;
       if (kind === 'Info') return `${head}${sp.text ? `<div class="info md">${md(sp.text)}</div>` : ''}<div class="row">${del}<span class="sp"></span><button class="btn sm pri" data-qack="${esc(q.id)}">Got it</button></div></div>`;
       const comment = `<textarea data-qtext="${esc(q.id)}" placeholder="${kind === 'TestPlan' ? 'What did not work? Notes on the open points (optional, ⌘/Ctrl+Enter sends)' : 'Optional comment (⌘/Ctrl+Enter sends)'}">${esc(qDrafts[q.id] || '')}</textarea>`;
-      if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}<div class="row">${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">${kind === 'TestPlan' ? 'Send test results' : 'Send'}</button></div></div>`;
+      if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}${attDraftHtml(q.id)}${DROP_NOTE}<div class="row">${attBtn(q.id)}${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">${kind === 'TestPlan' ? 'Send test results' : 'Send'}</button></div></div>`;
       const decide = q.recommendation ? `<div class="opts inline"><button class="opt t-accept" data-qdecide="accept" data-q="${esc(q.id)}"><b>${esc(sp.acceptLabel || 'Accept')}</b>${keys ? '<span class="kbd k">A</span>' : ''}</button><button class="opt t-reject" data-qdecide="reject" data-q="${esc(q.id)}"><b>${esc(sp.rejectLabel || 'Reject')}</b>${keys ? '<span class="kbd k">R</span>' : ''}</button></div>` : '';
       const options = (q.options || []).map(optOf);
       const optHtml = options.length ? `<div class="opts${options.some((o) => o.description) ? '' : ' inline'}">${options.map((o, i) => `<button class="opt t-${esc(o.type || 'neutral')}" data-qopt="${esc(q.id)}" data-i="${i}"><b>${esc(o.label)}</b>${o.description ? `<small>${esc(o.description)}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>` : '';
       return `${head}${rec}${decide}${optHtml}
-        <textarea data-qtext="${esc(q.id)}" placeholder="${q.recommendation ? 'Comment for Accept / Reject, or your own answer' : 'Type an answer'} (⌘/Ctrl+Enter sends as answer)">${esc(qDrafts[q.id] || '')}</textarea>
-        <div class="row">${dismiss}${del}<span class="sp"></span>${kind === 'Confirm' ? `<button class="btn sm" data-qsend="${esc(q.id)}" data-qsendfor="${esc(q.id)}" ${(qDrafts[q.id] || '').trim() ? '' : 'disabled'} title="Accept / Reject send the text as a comment; this sends it as your own answer">Send as my answer</button>` : `<button class="btn sm pri" data-qsend="${esc(q.id)}">Send answer</button>`}</div></div>`;
+        <textarea data-qtext="${esc(q.id)}" placeholder="${q.recommendation ? 'Comment for Accept / Reject, or your own answer' : 'Type an answer'} (⌘/Ctrl+Enter sends as answer)">${esc(qDrafts[q.id] || '')}</textarea>${attDraftHtml(q.id)}${DROP_NOTE}
+        <div class="row">${attBtn(q.id)}${dismiss}${del}<span class="sp"></span>${kind === 'Confirm' ? `<button class="btn sm" data-qsend="${esc(q.id)}" data-qsendfor="${esc(q.id)}" ${(qDrafts[q.id] || '').trim() || (qAtt[q.id] || []).length ? '' : 'disabled'} title="Accept / Reject send the text as a comment; this sends it as your own answer">Send as my answer</button>` : `<button class="btn sm pri" data-qsend="${esc(q.id)}">Send answer</button>`}</div></div>`;
     }
     const d = q.decision || (q.dismissed ? 'dismissed' : 'answer');
     const badgeCls = d === 'option' ? 'opt-' + (((q.options || []).map(optOf).find((o) => o.label === q.chosenOption) || {}).type || 'neutral') : d;
-    const shown = d === 'submit' ? q.answer : d === 'acknowledge' ? '' : d === 'option' ? (q.chosenOption || '') + (q.comment ? ` — ${q.comment}` : '') : (q.comment || (d === 'answer' ? q.answer : ''));
+    const shown = d === 'submit' ? String(q.answer || '').replace(/\nAttached files \(open them with Read\):.*$/s, '') : d === 'acknowledge' ? '' : d === 'option' ? (q.chosenOption || '') + (q.comment ? ` — ${q.comment}` : '') : (q.comment || (d === 'answer' ? q.answer : ''));
     if (q.delivered) {
       return `<div class="q compact">${meta.replace('<span class="when"></span>', `<span class="when">✓ received ${esc(ago(q.deliveredAt || q.answeredAt))}</span>`)}<h3>${esc(q.question)}</h3>
-        <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>
+        <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>${attViewHtml(q.project, q.attachments)}
         <div class="row"><span class="sp"></span><button class="lnk" data-qreopen="${esc(q.id)}">Reopen</button><button class="lnk" data-qhide="${esc(q.id)}">Hide</button></div></div>`;
     }
     return `<div class="q compact">${meta.replace('<span class="when"></span>', `<span class="when">answered ${esc(ago(q.answeredAt))}</span>`)}<h3>${esc(q.question)}</h3>
-      <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>
+      <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>${attViewHtml(q.project, q.attachments)}
       <div class="state"><span class="spin"></span><div>Waiting for ${esc(q.askedBy || 'the agent')} to pick it up<small>A waiting agent gets it right away; otherwise it arrives with the agent's next step or your next message to it.</small></div></div>
       <div class="row"><button class="lnk" data-qreopen="${esc(q.id)}" title="Change the answer before the agent takes it">Change answer</button><span class="sp"></span>
         <button class="lnk" data-qreceived="${esc(q.id)}" title="The agent already has this answer">Mark as received</button><button class="lnk" data-qhide="${esc(q.id)}" title="Remove from the board">Remove</button></div></div>`;
@@ -1375,27 +1569,28 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const cards = needsCards();
     const f = S.ifilter;
     const later = laterQuestions();
-    const flist = f === 'later' ? later : f === 'tests' ? tests : f === 'questions' ? questions : f === 'cards' ? [] : open;
+    const flist = f === 'later' ? later : f === 'tests' ? tests : f === 'questions' ? questions : f === 'cards' || f === 'notes' ? [] : open;
     S.focusIdx = Math.min(S.focusIdx, Math.max(0, flist.length - 1));
     const sup = Object.entries(state.waitSupport || {});
     let body;
-    if (focus && f !== 'cards') body = flist.length ? qHtml(flist[S.focusIdx], { keys: true, waiting: waitingFor(flist[S.focusIdx]) }) : '';
+    if (f === 'notes') body = notesHtml();
+    else if (focus && f !== 'cards') body = flist.length ? qHtml(flist[S.focusIdx], { keys: true, waiting: waitingFor(flist[S.focusIdx]) }) : '';
     else body = (f !== 'questions' && f !== 'cards' && f !== 'later' && tests.length ? `<div class="qsec">Tests <span>${tests.length}</span></div><div class="tlist">${tests.map(testRow).join('')}</div>` : '')
       + (f !== 'tests' && f !== 'cards' && f !== 'later' && questions.length ? `<div class="qsec">Questions <span>${questions.length}</span></div><div class="qgrid">${questions.map((q) => qHtml(q, { waiting: waitingFor(q) })).join('')}</div>` : '')
       + (f === 'later' && later.length ? `<div class="qsec">For later <span>${later.length}</span></div><div class="qgrid">${later.map((q) => qHtml(q)).join('')}</div>` : '')
       + ((f === 'all' || f === 'cards') && cards.length ? `<div class="qsec">Cards <span>${cards.length}</span></div><div class="tlist">${cards.map(([t, k, why]) => `<button class="trow ncard" data-sel="${esc(t.id)}" title="Open ${esc(t.id)}"><i style="background:var(${k === 'blocked' || k === 'stopped' ? '--block' : k === 'review' ? '--rev' : '--doing'})"></i><span class="chip">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="muted">${esc(why)}</span></button>`).join('')}</div>` : '');
     const emptyTxt = f === 'later' ? 'Nothing parked. Use For later on a question to move it here.' : f === 'cards' ? 'No card needs you right now.' : f === 'tests' ? 'No tests wait for you.' : f === 'questions' ? 'No open questions.' : 'Nothing waits for you. New questions and test plans show up here; agents get your answers on their next step.';
     return `<div class="sh"><h2>Inbox</h2>${open.length + cards.length ? `<span class="cnt">${open.length + cards.length}</span>` : ''}
-      <span class="seg" style="margin-left:6px">${[['all', 'All', open.length + cards.length], ['questions', 'Questions', questions.length], ['tests', 'Tests', tests.length], ['cards', 'Cards', cards.length], ['later', 'Later', later.length]].map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" data-ifilter="${k}">${l} <span style="opacity:.6">${n}</span></button>`).join('')}</span><span class="sp"></span>
+      <span class="seg" style="margin-left:6px">${[['all', 'All', open.length + cards.length], ['questions', 'Questions', questions.length], ['tests', 'Tests', tests.length], ['cards', 'Cards', cards.length], ['notes', 'Notes', notesWaiting().length], ['later', 'Later', later.length]].map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" data-ifilter="${k}">${l} <span style="opacity:.6">${n}</span></button>`).join('')}</span><span class="sp"></span>
       <span class="seg"><button class="${focus ? 'on' : ''}" data-mode="focus" title="One question at a time, with keyboard shortcuts">One by one</button><button class="${focus ? '' : 'on'}" data-mode="list">All</button></span>
-      <button class="x" data-close aria-label="Close">✕</button></div>
+      ${winButtons()}<button class="x" data-close aria-label="Close">✕</button></div>
     <div class="sb">
       ${waiters.map((w) => `<div class="wait"><span class="av">${avatar(w.askedBy || '?', w.project)}</span><div><b>${esc(w.askedBy || 'An agent')} is waiting for your answer</b><small>Answering lets it continue right away${w.until ? ` · waits until ${esc(time(Date.parse(w.until)))}` : ''}</small></div></div>`).join('')}
-      ${acc.length >= 2 && f !== 'tests' ? `<div class="bulk"><span>${acc.length} questions have a recommendation</span><span class="sp"></span><button class="btn sm${S.confirmBulk ? ' pri' : ''}" id="acceptAll">${S.confirmBulk ? `Click again to accept all ${acc.length}` : 'Accept all recommendations'}</button></div>` : ''}
+      ${acc.length >= 2 && f !== 'tests' && f !== 'notes' ? `<div class="bulk"><span>${acc.length} questions have a recommendation</span><span class="sp"></span><button class="btn sm${S.confirmBulk ? ' pri' : ''}" id="acceptAll">${S.confirmBulk ? `Click again to accept all ${acc.length}` : 'Accept all recommendations'}</button></div>` : ''}
       ${focus && flist.length ? `<div class="nav"><button class="btn sm" data-step="-1" aria-label="Previous question">↑</button><button class="btn sm" data-step="1" aria-label="Next question">↓</button><span>${S.focusIdx + 1} of ${flist.length}</span><span class="sp"></span><span class="keys"><span><span class="kbd">J</span> <span class="kbd">K</span> next</span><span><span class="kbd">1–9</span> pick</span><span><span class="kbd">A</span> <span class="kbd">R</span> accept / reject</span><span><span class="kbd">L</span> ${f === 'later' ? 'back' : 'later'}</span></span></div>` : ''}
       ${body || `<div class="empty" style="margin:auto 0">${emptyTxt}</div>`}
-      ${sent.length ? `<div class="sub">Answered · waiting for the agent</div><div class="qgrid">${sent.map((q) => qHtml(q)).join('')}</div>` : ''}
-      ${history.length ? `<button class="hist-toggle" id="histToggle">${S.showHistory ? '▾' : '▸'} Received by agents (${history.length})</button>${S.showHistory ? `<div class="qgrid">${history.map((q) => qHtml(q)).join('')}</div>` : ''}` : ''}
+      ${sent.length && f !== 'notes' ? `<div class="sub">Answered · waiting for the agent</div><div class="qgrid">${sent.map((q) => qHtml(q)).join('')}</div>` : ''}
+      ${history.length && f !== 'notes' ? `<button class="hist-toggle" id="histToggle">${S.showHistory ? '▾' : '▸'} Received by agents (${history.length})</button>${S.showHistory ? `<div class="qgrid">${history.map((q) => qHtml(q)).join('')}</div>` : ''}` : ''}
       ${Object.keys(state.projects).length ? `<button class="lnk alldec" data-decopen="">All decisions</button>` : ''}
       ${sup.length ? `<div class="ws"><span>Waiting without tokens (board_wait), per app:</span>${sup.map(([k, v]) => v.disabled
         ? `<span class="off">✕ ${esc(k)}: off, the app ended waits after about ${esc(v.lastCutAfterSec)} s<button data-wreset="${esc(k)}">Try again</button></span>`
@@ -1534,14 +1729,14 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       return `<div class="tph">${tabs}<span style="font-size:13px;color:var(--mut)">${esc(q.askedBy || 'The agent')} asks you to test${waitingFor(q) ? ' · <span class="wchip">agent waiting</span>' : ''}</span>${score(ok, op)}</div>
         ${q.spec.details ? `<div class="md">${md(q.spec.details)}</div>` : ''}
         <div>${tpRows(q, (id) => (d.passed.includes(id) ? 'ep' : (d.open || []).includes(id) ? 'eo' : 'e'))}</div>
-        <div class="tpfoot"><textarea class="tpc" data-qtext="${qid}" placeholder="What did not work? One comment for all open points (optional, ⌘/Ctrl+Enter sends)">${esc(qDrafts[q.id] || '')}</textarea>
-          <div class="tpa"><span class="muted" style="font-size:12.5px">${rest ? `${rest} not checked yet, sent as open if you send now.` : 'Every point is checked.'}</span><span class="sp"></span><button class="lnk" data-qdismiss="${qid}" title="Tell the agent you won't test this">Skip</button><button class="btn sm" data-tpall="${qid}">${ok === all.length ? 'Clear all' : 'Mark all as passed'}</button><button class="btn sm pri" data-qsubmit="${qid}">Send test results</button></div></div>`;
+        <div class="tpfoot" data-drop="${qid}"><textarea class="tpc" data-qtext="${qid}" placeholder="What did not work? One comment for all open points (optional, ⌘/Ctrl+Enter sends); drop or paste screenshots">${esc(qDrafts[q.id] || '')}</textarea>${attDraftHtml(q.id)}${DROP_NOTE}
+          <div class="tpa"><span class="muted" style="font-size:12.5px">${rest ? `${rest} not checked yet, sent as open if you send now.` : 'Every point is checked.'}</span><span class="sp"></span>${attBtn(q.id)}<button class="lnk" data-qdismiss="${qid}" title="Tell the agent you won't test this">Skip</button><button class="btn sm" data-tpall="${qid}">${ok === all.length ? 'Clear all' : 'Mark all as passed'}</button><button class="btn sm pri" data-qsubmit="${qid}">Send test results</button></div></div>`;
     }
     const c = q.answerContext || {}; const passed = c.passed || [];
     const openN = q.dismissed ? 0 : (c.total || all.length) - passed.length;
     return `<div class="tph">${tabs}<span style="font-size:13px;color:var(--mut)">${q.dismissed ? 'Skipped' : 'Sent'} ${esc(when(q.answeredAt))} · ${q.delivered ? `✓ received by ${esc(q.askedBy || 'the agent')}` : `waiting for ${esc(q.askedBy || 'the agent')} <button class="lnk" data-qreopen="${qid}">Change</button>`}</span>${score(passed.length, openN)}</div>
       <div>${tpRows(q, (id) => (passed.includes(id) ? 'p' : q.dismissed ? '' : 'o'))}</div>
-      ${c.comment ? `<blockquote class="tpq">${esc(c.comment)}</blockquote>` : ''}`;
+      ${c.comment ? `<blockquote class="tpq">${esc(c.comment)}</blockquote>` : ''}${attViewHtml(q.project, q.attachments)}`;
   }
 
   // ---------------------------------------------------------------- usage panel
@@ -1679,7 +1874,9 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const on = !!S.side && (S.side !== 'detail' || !!taskById(S.sel));
     if (!on) S.side = null;
     $('#side').classList.toggle('on', on); $('#scrim').classList.toggle('on', on); $('#side').classList.toggle('small', S.side === 'rmproject');
+    applyWin();
     if (!on) { $('#sideIn').innerHTML = ''; renderSide.last = null; return; }
+    const ae = document.activeElement; const nf = ae && (ae.id === 'noteIn' || ae.id === 'noteEd') ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
     const sb = $('#sideIn .sb'); const top = sb ? sb.scrollTop : 0; const prev = renderSide.last;
     const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.qtext;
     const fe = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ff ? { q: document.activeElement.dataset.ff, name: document.activeElement.dataset.name, pos: document.activeElement.selectionStart } : null;
@@ -1688,6 +1885,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     if (prev === key && $('#sideIn .sb')) $('#sideIn .sb').scrollTop = top;
     renderSide.last = key;
     if (focused) { const ta = $('#sideIn').querySelector(`[data-qtext="${CSS.escape(focused)}"]`); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }
+    if (nf) { const el = $('#' + nf.id); if (el) { el.focus(); try { el.selectionStart = nf.s; el.selectionEnd = nf.e; } catch { /* ignore */ } } }
     if (fe) { const el = $('#sideIn').querySelector(`[data-ff="${CSS.escape(fe.q)}"][data-name="${CSS.escape(fe.name)}"]`); if (el) { el.focus(); try { if (fe.pos != null) el.selectionStart = el.selectionEnd = fe.pos; } catch { /* not a text field */ } } }
   }
   function openSide(which, sel, tab) {
@@ -1709,11 +1907,14 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   // ---------------------------------------------------------------- answering
   function sendAnswer(id, decision, text, option, context) {
     text = (text || '').trim();
-    if (decision === 'answer' && !text) { const ta = $('#sideIn').querySelector(`[data-qtext="${CSS.escape(id)}"]`); if (ta) { ta.focus(); ta.placeholder = 'Type an answer first, or use Accept / Reject'; } return; }
+    if (attBusy(id)) { toast('Wait until the files are attached', 'info'); return; }
+    const files = decision === 'acknowledge' ? [] : attReady(id);
+    if (decision === 'answer' && !text && !files.length) { const ta = $('#sideIn').querySelector(`[data-qtext="${CSS.escape(id)}"]`); if (ta) { ta.focus(); ta.placeholder = 'Type an answer first, or use Accept / Reject'; } return; }
     const label = decision === 'accept' ? 'Accept' + (text ? ` — ${text}` : '') : decision === 'reject' ? 'Reject' + (text ? ` — ${text}` : '') : decision === 'option' ? option + (text ? ` — ${text}` : '')
-      : decision === 'submit' ? 'your input' : decision === 'acknowledge' ? 'Got it' : text;
-    pending[id] = { label: label.length > 140 ? label.slice(0, 140) + '…' : label, args: { id, decision, text, option, context }, draft: qDrafts[id] };
-    delete qDrafts[id];
+      : decision === 'submit' ? 'your input' : decision === 'acknowledge' ? 'Got it' : text || 'the attached files';
+    const shortLabel = (label.length > 140 ? label.slice(0, 140) + '…' : label) + (files.length ? ` · ${files.length} file${files.length > 1 ? 's' : ''}` : '');
+    pending[id] = { label: shortLabel, args: { id, decision, text, option, context, ...(files.length ? { attachments: files } : {}) }, draft: qDrafts[id], att: qAtt[id] };
+    delete qDrafts[id]; delete qAtt[id];
     render();
     submitPending(id);
   }
@@ -1884,7 +2085,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     else if (ds.qsubmit) submitStructured(qById(ds.qsubmit), draftOf(ds.qsubmit));
     else if (ds.qack) sendAnswer(ds.qack, 'acknowledge', '', null, {});
     else if (ds.qretry) submitPending(ds.qretry);
-    else if (ds.qedit) { if (pending[ds.qedit] && pending[ds.qedit].draft) qDrafts[ds.qedit] = pending[ds.qedit].draft; delete pending[ds.qedit]; render(); }
+    else if (ds.qedit) { if (pending[ds.qedit] && pending[ds.qedit].draft) qDrafts[ds.qedit] = pending[ds.qedit].draft; if (pending[ds.qedit] && pending[ds.qedit].att) qAtt[ds.qedit] = pending[ds.qedit].att; delete pending[ds.qedit]; render(); }
     else if (ds.qdecide) sendAnswer(ds.q, ds.qdecide, draftOf(ds.q));
     else if (ds.qopt) { const q = qById(ds.qopt); const o = q && q.options[Number(ds.i)]; if (o) sendAnswer(q.id, 'option', draftOf(q.id), typeof o === 'string' ? o : o.label); }
     else if (ds.qsend) sendAnswer(ds.qsend, 'answer', draftOf(ds.qsend));
@@ -1903,8 +2104,91 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   function parkQuestion(id, on) {
     op(on ? 'later' : 'unlater', { id }).then(() => toast(on ? `${id} moved to Later` : `${id} moved back to the inbox`, 'ok')).catch(alertError);
   }
+
+  // 1.20: attachments, notes and the window controls
+  $('#sideIn').addEventListener('click', (e) => {
+    const el = e.target.closest('[data-attach],[data-attx],[data-attview],[data-notesend],[data-noteedit],[data-notesave],[data-notecancel],[data-noterm],[data-win]');
+    if (!el) return;
+    const ds = el.dataset;
+    if (ds.attach) { attTarget = ds.attach; $('#attIn').value = ''; $('#attIn').click(); }
+    else if (ds.attx) dropAtt(ds.attx, Number(ds.i));
+    else if (ds.attview) viewImage(ds.attview, ds.name);
+    else if (ds.notesend != null) sendNote();
+    else if (ds.noteedit) { S.noteEdit = ds.noteedit; S.noteEditText = null; renderSide(); setTimeout(() => { const i = $('#noteEd'); if (i) { i.focus(); i.selectionStart = i.selectionEnd = i.value.length; } }, 20); }
+    else if (ds.notesave) saveNote(ds.notesave);
+    else if (ds.notecancel != null) { S.noteEdit = null; S.noteEditText = null; renderSide(); }
+    else if (ds.noterm) op('hideNote', { id: ds.noterm }).then(() => toast(`${ds.noterm} removed`, 'ok')).catch(alertError);
+    else if (ds.win) setWin(ds.win);
+  });
+  $('#attIn').addEventListener('change', (e) => { if (attTarget && e.target.files.length) uploadFiles(attTarget, e.target.files); attTarget = null; });
+  $('#lbox').addEventListener('click', closeImage);
+  const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  const clearDrop = (except) => document.querySelectorAll('.dropping').forEach((x) => { if (x !== except) x.classList.remove('dropping'); });
+  $('#side').addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    const z = e.target.closest && e.target.closest('[data-drop]');
+    e.preventDefault(); e.dataTransfer.dropEffect = z ? 'copy' : 'none';
+    clearDrop(z); if (z) z.classList.add('dropping');
+  });
+  $('#side').addEventListener('dragleave', (e) => { const z = e.target.closest && e.target.closest('[data-drop]'); if (z && !z.contains(e.relatedTarget)) z.classList.remove('dropping'); });
+  $('#side').addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); clearDrop(null);
+    const z = e.target.closest && e.target.closest('[data-drop]');
+    if (z && e.dataTransfer.files.length) uploadFiles(z.dataset.drop, e.dataTransfer.files);
+  });
+  // a file dropped next to a drop zone must not make the browser leave the board
+  window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); clearDrop(null); } });
+  $('#side').addEventListener('paste', (e) => {
+    const t = e.target; const key = t.dataset && t.dataset.qtext ? t.dataset.qtext : t.id === 'noteIn' ? 'note' : null;
+    const files = e.clipboardData ? [...e.clipboardData.files] : [];
+    if (!key || !files.length) return;
+    e.preventDefault(); uploadFiles(key, files);
+  });
+  // move by the header, resize by the edges; docked windows resize their inner edge only
+  $('#side').addEventListener('pointerdown', (e) => {
+    if (S.side !== 'inbox' || narrow() || e.button !== 0) return;
+    const rz = e.target.closest('.rz');
+    if (!rz && (!e.target.closest('.sh') || e.target.closest('button,input,select,textarea,a,.seg,.winb'))) return;
+    const el = $('#side'); const b = el.getBoundingClientRect();
+    const start = { x: e.clientX, y: e.clientY, r: { x: b.left, y: b.top, w: b.width, h: b.height } };
+    const dir = rz ? rz.dataset.rz : null; const docked = win.mode === 'left' || win.mode === 'right';
+    let moved = false;
+    e.preventDefault();
+    const move = (ev) => {
+      const dx = ev.clientX - start.x; const dy = ev.clientY - start.y;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      moved = true; el.classList.add('dragging');
+      if (!dir) win = { ...win, mode: 'free', fx: start.r.x + dx, fy: start.r.y + dy, fw: start.r.w, fh: docked ? Math.min(start.r.h, Math.max(WIN_MIN_H, Math.round(innerHeight * 0.7))) : start.r.h };
+      else if (docked) win.dw = Math.max(WIN_MIN_W, start.r.w + (win.mode === 'left' ? dx : -dx));
+      else {
+        let { x, y, w, h } = start.r;
+        if (dir.includes('e')) w = start.r.w + dx;
+        if (dir.includes('s')) h = start.r.h + dy;
+        if (dir.includes('w')) { w = start.r.w - dx; x = start.r.x + dx; }
+        if (dir.includes('n')) { h = start.r.h - dy; y = start.r.y + dy; }
+        if (w < WIN_MIN_W) { if (dir.includes('w')) x -= WIN_MIN_W - w; w = WIN_MIN_W; }
+        if (h < WIN_MIN_H) { if (dir.includes('n')) y -= WIN_MIN_H - h; h = WIN_MIN_H; }
+        win = { ...win, mode: 'free', fx: x, fy: y, fw: w, fh: h };
+      }
+      applyWin();
+    };
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      el.classList.remove('dragging');
+      if (!moved) return;
+      if (win.mode === 'free') { const r = winRect(); Object.assign(win, { fx: r.x, fy: r.y, fw: r.w, fh: r.h }); }
+      saveWin(); renderSide();
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  $('#side').addEventListener('dblclick', (e) => { if (S.side === 'inbox' && !narrow() && e.target.closest('.sh') && !e.target.closest('button,input,select,textarea,a,.seg,.winb')) setWin('center'); });
+  addEventListener('resize', () => { if (winOn()) applyWin(); });
   $('#sideIn').addEventListener('input', (e) => {
     const t = e.target;
+    if (t.id === 'noteIn') { S.noteDraft = t.value; return; }
+    if (t.id === 'noteEd') { S.noteEditText = t.value; return; }
     if (t.id === 'decQ') { S.decQ = t.value; const pos = t.selectionStart; renderSide(); const n = $('#decQ'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } return; }
     if (t.dataset.qtext) { qDrafts[t.dataset.qtext] = t.value; const b = $('#sideIn').querySelector(`[data-qsendfor="${CSS.escape(t.dataset.qtext)}"]`); if (b) b.disabled = !t.value.trim(); }
     else if (t.dataset.ff) { const d = draftFor(qById(t.dataset.ff)); d.values[t.dataset.name] = t.type === 'checkbox' ? t.checked : t.value; }
@@ -1914,6 +2198,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   $('#sideIn').addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'decCard') { S.decCard = t.value; renderSide(); return; }
+    if (t.id === 'noteProj') { S.noteProject = t.value; S.noteTo = ''; renderSide(); return; }
+    if (t.id === 'noteTo') { S.noteTo = t.value; return; }
     if (t.dataset.fnd && t.dataset.task) { op('toggleFinding', { id: t.dataset.task, finding: t.dataset.fnd, fixed: t.checked, by: 'user' }).catch((err) => { t.checked = !t.checked; alertError(err); }); return; }
     if (t.dataset.ck != null && t.dataset.task) { op('toggleCheck', { id: t.dataset.task, index: Number(t.dataset.ck), done: t.checked }).catch((err) => { t.checked = !t.checked; alertError(err); }); return; }
     if (t.dataset.tp) { const d = draftFor(qById(t.dataset.tp)); const id = t.dataset.id; d.passed = t.checked ? [...new Set([...d.passed, id])] : d.passed.filter((x) => x !== id); renderSide(); return; }
@@ -1922,6 +2208,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   });
   $('#sideIn').addEventListener('keydown', (e) => {
     if (e.target.id === 'msgIn' && e.key === 'Enter') { e.preventDefault(); sendMsg(); return; }
+    if (e.target.id === 'noteIn' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendNote(); return; }
+    if (e.target.id === 'noteEd' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(S.noteEdit); return; }
     if (e.target.dataset.qtext && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault(); const q = qById(e.target.dataset.qtext);
       if (q && STRUCTURED_KINDS.includes(q.kind)) submitStructured(q, e.target.value); else sendAnswer(e.target.dataset.qtext, 'answer', e.target.value);
@@ -1990,6 +2278,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       ['Add a card', 'N', () => { S.adding = true; S.focusAdd = true; S.lane = 'todo'; renderBoard(); }],
       [S.dock ? 'Hide finished cards' : 'Show finished cards', 'D', () => { S.dock = !S.dock; store.set('dock', S.dock ? '1' : '0'); renderBoard(); }],
       ['Open the inbox', 'I', () => openSide('inbox')],
+      ['Write a note to the project', 'W', () => openNotes()],
       ['Open usage', 'U', () => openSide('usage')],
       ['Open the archive', '', () => openSide('archive')],
       ['Decisions', 'log', () => openDecisions(decProjectDefault())],
@@ -2025,7 +2314,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); palette(!$('#palBg').classList.contains('open')); return; }
     if (e.key === 'Escape') {
-      if ($('#palBg').classList.contains('open')) palette(false);
+      if ($('#lbox').classList.contains('open')) closeImage();
+      else if ($('#palBg').classList.contains('open')) palette(false);
       else if (document.querySelector('.pop.open')) closePops();
       else if (S.side === 'detail' && S.editing) { S.editing = false; S.draft = null; renderSide(); }
       else if (S.side) closeSide();
@@ -2034,7 +2324,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     }
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]') || $('#palBg').classList.contains('open')) return;
     const k = e.key.toLowerCase();
-    if (!S.side) {
+    if (!S.side || winOn()) { // a docked or free Inbox leaves the board usable
+      if (k === 'w') { e.preventDefault(); openNotes(); return; }
       if (k === '/') { e.preventDefault(); $('#search').focus(); return; }
       if (k === 'n') { e.preventDefault(); S.adding = true; S.focusAdd = true; S.lane = 'todo'; renderBoard(); return; }
       if (k === 'p') { e.preventDefault(); openProjPop(); return; }

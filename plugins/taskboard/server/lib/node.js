@@ -12,6 +12,7 @@ const path = require('path');
 const os = require('os');
 const { PORT, HOST, HOME, BOARD_FILE, APP_ID, worktreeMain } = require('./config');
 const gitchanges = require('./gitchanges');
+const attachments = require('./attachments');
 const board = require('./board');
 const a2ui = require('./a2ui');
 const { UsageTracker } = require('./usage');
@@ -342,6 +343,7 @@ class BoardNode {
       waiters: Object.values(this.state.waiters || {}).filter((w) => { try { process.kill(w.pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }),
       waitSupport: this.state.waitSupport || {},
       messages: (this.state.messages || []).slice(-60),
+      notes: Object.values(this.state.notes || {}).filter((n) => !n.hidden).slice(-100),
       pauses: Object.values(this.state.pauses || {}),
       avatars: this.avatars ? this.avatars.view : { global: {}, byProject: {} },
       limitsSources: {
@@ -386,6 +388,13 @@ class BoardNode {
     if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids(), livePids: this.livePids() };
     if (op === 'pauseState') args = { ...args, livePids: this.livePids() };
     if (op === 'writeDecisions') return this.writeDecisions(args);
+    if (op === 'dropUpload') return this.dropUpload(args);
+    // attachments: only files in the attachments folder of the answer's or note's own project
+    if ((op === 'answer' || op === 'addNote') && args && args.attachments != null) {
+      const q = op === 'answer' && (this.state.questions || {})[String(args.id || '').toUpperCase().replace(/^(\d+)$/, 'Q-$1')];
+      const proj = op === 'answer' ? q && q.project : args.project;
+      args = { ...args, attachments: attachments.check(proj, args.attachments) };
+    }
     if (GIT_PRESYNC.has(op)) this.syncGit({ maxAgeMs: 2000 });
     const projectsBefore = Object.keys(this.state.projects || {}).length;
     const { result, changed } = board.apply(this.state, op, args);
@@ -455,6 +464,41 @@ class BoardNode {
     const { markdown } = board.apply(this.state, 'decisions', { project: p }).result;
     fs.writeFileSync(file, markdown + '\n');
     return { file: file.replace(os.homedir(), '~') };
+  }
+
+  /** A file the user attached (POST /api/upload): stored in the project, remembered so it can be removed before sending. */
+  storeUpload(project, name, buf) {
+    if (!project || !this.state.projects[project]) throw new Error('Project not found on the board');
+    const f = attachments.store(project, name, buf);
+    this.uploads = this.uploads || new Set();
+    this.uploads.add(f.path);
+    return f;
+  }
+
+  /** Remove an attachment before sending: only a file this server wrote and no answer or note refers to. */
+  dropUpload(a) {
+    const p = a && a.project;
+    if (!p || !this.state.projects[p]) throw new Error('Project not found on the board');
+    const f = attachments.resolve(p, a.path);
+    if (!f || !(this.uploads && this.uploads.has(f.path))) return { removed: false };
+    const used = [...Object.values(this.state.questions || {}), ...Object.values(this.state.notes || {})].some((x) => (x.attachments || []).some((y) => y.path === f.path));
+    if (used) return { removed: false };
+    try { fs.unlinkSync(f.path); } catch { return { removed: false }; }
+    this.uploads.delete(f.path);
+    return { removed: true };
+  }
+
+  /** GET /api/file: an attachment of a project on the board, inline, with no way to run scripts. */
+  serveFile(res, project, rel) {
+    const f = project && this.state.projects[project] ? attachments.resolve(project, rel) : null;
+    if (!f) { res.writeHead(404); return res.end('not found'); }
+    const text = /^text\/|json/.test(f.type);
+    res.writeHead(200, {
+      'content-type': text ? 'text/plain; charset=utf-8' : f.type, 'content-length': f.size, 'cache-control': 'private, max-age=3600',
+      'x-content-type-options': 'nosniff', 'cross-origin-resource-policy': 'same-origin', 'content-security-policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      'content-disposition': `inline; filename="${f.name.replace(/"/g, '')}"`,
+    });
+    return fs.createReadStream(f.path).pipe(res);
   }
 
   /** The card's spec section, read from the project (GET /api/spec). */
@@ -550,6 +594,17 @@ class BoardNode {
     if (req.method === 'GET' && url.pathname === '/api/usage') return this.json(res, 200, this.usageSummary || { hasData: false, pending: true });
     if (req.method === 'GET' && url.pathname === '/api/spec') return this.json(res, 200, this.readSpec(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()]));
     if (req.method === 'GET' && url.pathname === '/api/diff') return this.json(res, 200, await this.readDiff(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()], url.searchParams.get('file')));
+    if (req.method === 'GET' && url.pathname === '/api/file') return this.serveFile(res, url.searchParams.get('project'), url.searchParams.get('rel'));
+    if (req.method === 'POST' && url.pathname === '/api/upload') {
+      // only the board page uploads: header and our own Origin are both required
+      if (req.headers['x-taskboard'] !== '1' || !ALLOWED_ORIGINS.has(req.headers.origin || '')) return this.json(res, 403, { error: 'forbidden' });
+      try {
+        const buf = await readRaw(req, attachments.MAX_BYTES);
+        return this.json(res, 200, { result: this.storeUpload(url.searchParams.get('project'), url.searchParams.get('name'), buf) });
+      } catch (e) {
+        return this.json(res, e.tooLarge ? 413 : 400, { error: e.message });
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/api/events') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
       res.write(`retry: 1000\nevent: state\ndata: ${JSON.stringify(this.publicState())}\n\n`);
@@ -615,6 +670,23 @@ class BoardNode {
       try { this.server.close(); } catch { /* ignore */ }
     }
   }
+}
+
+/** Raw request body as a Buffer; stops reading past the limit. */
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const len = Number(req.headers['content-length'] || 0);
+    if (len > limit) { req.resume(); return reject(Object.assign(new Error('The file is larger than 10 MB'), { tooLarge: true })); }
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { req.removeAllListeners('data'); req.resume(); reject(Object.assign(new Error('The file is larger than 10 MB'), { tooLarge: true })); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readBody(req, limit = 1_000_000) {

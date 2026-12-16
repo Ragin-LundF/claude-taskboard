@@ -47,6 +47,8 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 - **Questions you answer in the UI**: agents push open questions with a recommendation and
   options; you click **Accept**, **Reject**, an option, or type an answer. The agent gets it
   automatically.
+- **Attachments and notes**: add screenshots or logs to an answer by drag and drop, paste or
+  upload, and leave notes for a project that an agent picks up when it finishes its current step.
 - **Fast to use**: answer questions one by one with the keyboard (1–9, A, R, J/K), jump anywhere with
   the ⌘K command palette, and get a small celebration when you finish a card. A small counter in the
   header shows cards finished today, the last 7 days and your day streak.
@@ -132,6 +134,9 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Delete a card | Hover → ✕ → click again to confirm, or **Delete card** while editing |
 | Answer questions | **Inbox** (`I`): test plans and questions in their own sections, filtered with *All / Questions / Tests*; all at once or **one by one** with the keyboard: `1`–`9` picks an option, `A` / `R` accept or reject, `J` / `K` go to the next or previous question |
 | Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
+| Attach a screenshot or log | Drop it on the question, paste it into the comment field, or click **Attach** (up to 5 files, 10 MB each); the agent gets the file paths with your answer |
+| Tell the project something that is not a task | Inbox → **Notes** (`W` on the board): an agent picks the note up when it finishes its current step |
+| Keep the inbox open while testing | Dock it left or right with the buttons in its header, drag it by the header, resize it by its edges |
 | Put a question aside | **For later** on a question (`L` one by one) moves it to the inbox's **Later** tab: it no longer counts in the inbox number or turns the button red, and the agent is told once not to wait for it. **Back to inbox** moves it back; you can also answer it right in the *Later* tab |
 | Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
 | Usage and limits | The rings in the header or `U` |
@@ -290,9 +295,31 @@ Agents are reminded to use the board: when they write a file whose name contains
 *fragen*, and when they end a turn with questions in the chat while the project has open work on
 the board. Run `/kanban-questions [file]` to push questions on demand.
 
-The inbox opens as a window of fixed size over the board, so it never takes space from the cards.
-Test plans come first as one row each (**Start testing** opens the card's User tests); questions
-follow in two columns.
+The inbox opens as a window over the board. Use the buttons in its header to **dock it left or
+right** (the board moves aside and stays usable, handy while you test) or to center it again. Drag
+the header to place it anywhere and drag its edges to resize it; double-click the header to center
+it. The inbox remembers its place. Test plans come first as one row each (**Start testing** opens
+the card's User tests); questions follow in two columns.
+
+**Attachments.** Drop screenshots or files on a question or test plan, paste a screenshot into the
+comment field, or click **Attach**: up to 5 files, 10 MB each (PNG, JPG, GIF, WebP, PDF, txt, md,
+log, json, csv). The answer the agent receives ends with
+`Attached files (open them with Read): /path/to/project/.taskboard/attachments/…`, so the agent can
+look at them. The files live in the project's `.taskboard/attachments/` folder, which ignores itself
+in git; delete it whenever you like. Click an image to see it large.
+
+**Notes to the project.** Not everything is a question an agent asked or a task: open the inbox's
+**Notes** tab (or press `W` on the board) to leave a note or a question for the project, optionally
+for one agent, with files if you like. An agent gets it when it finishes its current step (end of
+its turn), with your next prompt, or while it waits in `board_wait`, never in the middle of a step:
+
+```
+The user left a note for this project on the taskboard (N-3): "The header looks off on Safari"
+This is not a task card. Act on it when it fits: answer in your reply, change the work, or add a
+card with board_add if it is real work.
+```
+
+The note then shows *received by Bob*. A note costs no tokens until it is delivered.
 
 ### More answer types (A2UI)
 
@@ -473,8 +500,13 @@ usually means the version-mismatch case above.
   with the optional **Usage API** source: then your Claude Code login token is read when needed,
   kept in memory only, and sent only to Anthropic's usage endpoint.
 - The board reads files only inside a project on the board: the spec section a card links to
-  (`.md` / `.txt`, up to 300 KB) and `git diff` for files the card changed. It writes a file only
-  when you click *Write DECISIONS.md*, and never over a file it did not write.
+  (`.md` / `.txt`, up to 300 KB), `git diff` for files the card changed, and attachments in the
+  project's `.taskboard/attachments/`. It writes a file only when you click *Write DECISIONS.md* or
+  attach a file, and never over a file it did not write.
+- Attachments: only the board page can upload (custom header and same-origin `Origin` required),
+  up to 10 MB a file, only images (checked by their content), PDF and plain UTF-8 text; SVG and
+  HTML are refused. Files are served back with `nosniff` and a sandbox policy, so they can't run
+  scripts.
 - The status-line setup backs up `~/.claude/settings.json` before changing it.
 
 ## Project layout
@@ -489,6 +521,7 @@ plugins/taskboard/
   server/lib/usage.js                token usage from session logs
   server/lib/planlimits.js           Usage API source for plan limits
   server/lib/a2ui.js                 A2UI v1.0 messages, catalog validation, action messages
+  server/lib/attachments.js          files attached to answers and notes (checks, storage)
   server/lib/avatars.js              agent avatars from agent definitions
   server/lib/sessions.js             Claude process ↔ session (agent stopped, tokens per card)
   server/keeper.js                   keeps the board open for a while after the last session
