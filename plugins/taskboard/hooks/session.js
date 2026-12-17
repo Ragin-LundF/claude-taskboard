@@ -6,7 +6,7 @@
  * Prints nothing, so it adds nothing to the model's context.
  */
 const path = require('path');
-const { claudePid, register } = require(path.join(__dirname, '..', 'server', 'lib', 'sessions'));
+const { claudePid, register } = require(path.join(__dirname, '..', 'server', 'lib', 'agents', 'sessions'));
 
 let raw = '';
 process.stdin.setEncoding('utf8');

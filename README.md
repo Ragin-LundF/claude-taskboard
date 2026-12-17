@@ -638,25 +638,27 @@ usually means the version-mismatch case above.
 .claude-plugin/marketplace.json      marketplace definition (this repo is the marketplace)
 plugins/taskboard/
   .claude-plugin/plugin.json         plugin manifest; starts server/mcp.js with every session
-  server/mcp.js                      MCP server (stdio): agent tools
-  server/lib/node.js                 leader election, HTTP API, live updates (SSE), handover
-  server/lib/board.js                board state and operations
-  server/lib/usage.js                token usage from session logs
-  server/lib/planlimits.js           Usage API source for plan limits
-  server/lib/a2ui.js                 A2UI v1.0 messages, catalog validation, action messages
-  server/lib/attachments.js          files attached to answers and notes (checks, storage)
-  server/lib/avatars.js              agent avatars from agent definitions
-  server/lib/sessions.js             Claude process ↔ session (agent stopped, tokens per card)
-  server/lib/chat.js                 agent pets and live chat: presence, session log reading, replies
-  server/lib/agents/                 agent adapters (claude.js: session logs and hook input)
+  server/mcp.js                      MCP server (stdio): wires protocol, tools and board together
+  server/mcp/                        protocol.js (JSON-RPC), tools/ (one file per tool group),
+                                     wait.js (board_wait), format/ (texts for the agent)
+  server/lib/node/                   leader election, handover, HTTP API (http/routes/), live
+                                     updates (SSE), git file lists, files written on click
+  server/lib/board/                  board state; ops/ holds the operations by domain
+                                     (tasks, questions, answers, notes, reports, …), a2ui.js the
+                                     A2UI v1.0 messages and catalog validation
+  server/lib/chat/                   agent pets and live chat: presence, session log reading, replies
+  server/lib/usage/                  token usage from session logs, Usage API for plan limits
+  server/lib/agents/                 agent adapters (claude.js), Claude process ↔ session, avatars
+  server/lib/project/                attachments and git changes in project folders
   server/keeper.js                   keeps the board open for a while after the last session
   catalog/taskboard-catalog-v1.json  the A2UI component catalog (JSON Schema)
-  ui/index.html                      the board (single file, no build step)
+  ui/                                the board page: index.html (markup), css/ (styles by area),
+                                     js/ (ES modules by area, main.js wires them; no build step)
   skills/taskboard/SKILL.md          how agents use the board
   commands/                          /kanban, /kanban-questions, /taskboard-limits
   hooks/                             task mirroring, answer delivery, question reminders,
                                      changed files and test results (trace.js), agent presence
-                                     and permission answers (presence.js)
+                                     and permission answers (presence.js); shared code in lib/
   scripts/                           status-line bridge and its setup
 CHANGELOG.md                         what changed in each version
 docs/screenshots/                    images for this README

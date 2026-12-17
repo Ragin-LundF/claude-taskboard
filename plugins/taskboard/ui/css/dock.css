@@ -1,0 +1,25 @@
+.dock{flex:none;padding:6px 8px;display:flex;flex-direction:column;gap:6px;--c:var(--done)}
+.dk-h{display:flex;align-items:center;gap:10px;min-height:34px}
+.dk-h h2{margin:0;font-size:13px;font-weight:650;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.dk-h h2::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--done);box-shadow:0 0 10px var(--done)}
+.dk-h .stt{color:var(--mut);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.strip{flex:1;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+.strip::-webkit-scrollbar{display:none}
+.dock.open .strip{visibility:hidden;pointer-events:none}
+.dk-act{display:flex;gap:6px;flex:none;margin-left:auto}
+.mini{display:flex;align-items:center;gap:6px;height:30px;padding:0 9px 0 4px;border-radius:6px;background:rgba(67,211,158,.08);border:1px solid rgba(67,211,158,.18);white-space:nowrap;font-size:12.5px;max-width:250px;flex:none;cursor:pointer}
+.mini:hover{background:rgba(67,211,158,.15)}
+.mini.checked{border-color:var(--done);background:rgba(67,211,158,.2)}
+.mini span.t{overflow:hidden;text-overflow:ellipsis}
+.mini .av{width:20px;height:20px;flex:none}
+.mini .id{color:var(--fnt);font-size:11.5px;font-variant-numeric:tabular-nums}
+.mini input{width:15px;height:15px;margin:0 0 0 3px;accent-color:var(--done);flex:none}
+.dock.drop{outline:1px dashed var(--done);background:rgba(67,211,158,.12)}
+.more{display:none}
+.dock.open .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;max-height:min(42vh,420px);overflow-y:auto;padding:2px}
+.day h4{margin:0 0 6px;font:600 12px var(--ff);color:var(--mut);display:flex;justify-content:space-between}
+.day .mini{max-width:none;margin-bottom:5px}
+#archOpen{white-space:nowrap;font-size:12.5px;padding:4px 6px;border-radius:6px}
+#archOpen:hover{background:var(--hi)}
+.dk-empty{color:var(--fnt);font-size:12.5px;padding:0 6px;white-space:nowrap}
+@media (max-width:700px){.dk-h .stt,.dk-act .lbl{display:none}}

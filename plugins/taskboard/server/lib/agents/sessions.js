@@ -11,7 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { HOME } = require('./config');
+const { HOME } = require('../config');
 
 const DIR = path.join(HOME, 'sessions');
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'fish', 'ksh', 'tcsh', 'csh', 'env', 'cmd.exe', 'powershell', 'pwsh', 'timeout', 'nohup']);

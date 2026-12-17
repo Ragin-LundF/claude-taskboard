@@ -1,0 +1,52 @@
+.topbar{display:flex;align-items:center;gap:8px;padding:6px;flex:none}
+.brand{display:flex;align-items:center;gap:9px;padding:0 6px 0 4px;white-space:nowrap}
+.brand svg{width:22px;height:22px;flex:none}
+.brand .bt{display:flex;flex-direction:column;font:650 15px/1.15 var(--fd)}
+.brand small{display:flex;align-items:center;gap:5px;font:400 11px var(--ff)}
+.ver{font:500 11px var(--ff);color:var(--fnt);border:0;background:none;padding:0}
+.ver:hover{color:var(--ink)}
+.ver.mismatch{color:var(--block);font-weight:700}
+.conn{width:6px;height:6px;border-radius:50%;background:var(--doing);flex:none}
+.conn.live{background:var(--done);box-shadow:0 0 6px var(--done)}
+.proj{max-width:240px;flex:0 0 auto;background:var(--raise)}
+.proj .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.proj .t{overflow:hidden;text-overflow:ellipsis}
+.find{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field);flex:1 1 160px;max-width:300px;color:var(--fnt)}
+.find:focus-within{border-color:var(--line2)}
+.find input{border:0;background:none;outline:none;width:100%;color:var(--ink);font-size:14px}
+.hud{display:flex;align-items:center;gap:14px;padding:0 12px;height:34px;border-radius:var(--rs);background:var(--field);border:1px solid var(--line);white-space:nowrap;flex:none}
+.hud div{display:flex;flex-direction:column;line-height:1.05}
+.hud b{font:650 15px var(--fd);font-variant-numeric:tabular-nums}
+.hud small{font-size:11px;color:var(--mut)}
+.hud .bars{flex-direction:row;gap:3px;align-items:flex-end;height:20px}
+.hud .bars i{width:5px;border-radius:2px;background:var(--done);opacity:.85;min-height:2px}
+.crew{display:flex;align-items:center;gap:6px;border:0;background:none;padding:0 6px;height:34px;border-radius:var(--rs);flex:none}
+.crew:hover{background:var(--raise)}
+.crew .stack{display:flex;padding-left:6px}
+.crew .av{width:24px;height:24px;margin-left:-6px;position:relative;box-shadow:0 0 0 2px #17181c;border-radius:6px}
+.crew .av b{position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px #17181c}
+.crew .av b.waiting{background:var(--rec);animation:blink 1.4s infinite}.crew .av b.working{background:var(--doing)}.crew .av b.stopped,.crew .av b.blocked{background:var(--block)}.crew .av b.reviewing{background:var(--rev)}.crew .av b.asking{background:var(--rec)}.crew .av b.idle{background:var(--fnt)}
+.crew span.n{font-size:12px;color:var(--mut)}
+.agentchip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);background:var(--hi);border:0;border-radius:6px;height:28px;padding:0 8px;white-space:nowrap}
+.rings{display:flex;gap:10px;align-items:center;border:0;background:none;padding:0 6px;height:34px;border-radius:var(--rs);color:var(--mut);font-size:12px;flex:none}
+.rings:hover{background:var(--raise)}
+.ring{display:flex;align-items:center;gap:6px}
+.ring svg{width:24px;height:24px;transform:rotate(-90deg);flex:none}
+.ring .rv{display:block;font:600 12.5px var(--fd);color:var(--ink);line-height:1.15;white-space:nowrap;text-align:left}
+.ring small{display:block;font-size:11px;color:var(--fnt);line-height:1.15;white-space:nowrap;text-align:left}
+.ring.stale .rv{color:var(--fnt)}
+.limtxt{font-size:12px;color:var(--fnt);border:1px dashed var(--line);border-radius:6px;padding:4px 8px;white-space:nowrap}
+.limchip{font-size:11px;font-weight:600;border-radius:5px;padding:1px 6px;white-space:nowrap;background:var(--raise);color:var(--mut)}
+.limchip.err{color:var(--block);background:color-mix(in srgb,var(--block) 14%,transparent)}
+.limchip.old{color:var(--doing)}
+.icon-btn{width:34px;padding:0}
+.icon-btn.on{color:var(--done)}
+.inbox-btn.has{box-shadow:0 0 0 1px rgba(242,181,68,.45),0 0 16px rgba(242,181,68,.2)}
+.inbox-btn.waiting{box-shadow:0 0 0 2px var(--rec),0 0 18px rgba(247,207,74,.35)}
+.banner{display:none;padding:9px 14px;font-size:13.5px;border-color:color-mix(in srgb,var(--block) 45%,transparent);background:linear-gradient(160deg,rgba(255,107,122,.16),rgba(255,107,122,.05));flex:none}
+.banner.show{display:block}
+@media (max-width:1360px){.crew .n{display:none}}
+@media (max-width:1260px){.ring small{display:none}.hud .wk{display:none}}
+@media (max-width:1060px){.hud,.crew .n{display:none}}
+@media (max-width:860px){.rings,.crew{display:none}.find{max-width:none}}
+@media (max-width:640px){.proj{flex:0 1 auto}.brand .bt,.find .kbd,.proj .kbd,.inbox-btn .lbl{display:none}.topbar{gap:6px}.proj{max-width:150px}}

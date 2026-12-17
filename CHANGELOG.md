@@ -28,6 +28,16 @@ All notable changes to the Taskboard plugin. Board files stay compatible across 
   types can be added later without changing the board.
 - No new agent tools and no skill change: the tool list stays the same size. The new hooks only
   run while a board page is open, and the permission hook only while you switched it on.
+- **Code in small files.** The MCP server, the board server and the board operations were split
+  from three large files into packages of small files, one topic each (MCP protocol and one file
+  per tool group, HTTP routes, leader election, board operations by domain, chat, usage). The board
+  page was split too: markup in `ui/index.html`, styles in `ui/css/`, script as ES modules in
+  `ui/js/` (still no build step). Nothing you or the agents see changes: same tools (the tool list
+  is byte for byte the same, so no extra tokens), same page, same HTTP API and security, same
+  board.json. Makes the plugin easier to maintain, and an agent working on it reads only the part
+  it needs.
+- Fixed: agent pets and the chat did not show at all while a card was in progress without a work
+  history (template parent cards, cards you dragged to In progress).
 
 ## 1.22.0
 

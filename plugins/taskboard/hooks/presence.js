@@ -9,9 +9,9 @@
  * and the normal permission dialog shows in the terminal.
  */
 const path = require('path');
-const { request } = require(path.join(__dirname, '..', 'server', 'lib', 'node'));
+const { request } = require(path.join(__dirname, '..', 'server', 'lib', 'node', 'client'));
 const { claude } = require(path.join(__dirname, '..', 'server', 'lib', 'agents'));
-const { claudePid } = require(path.join(__dirname, '..', 'server', 'lib', 'sessions'));
+const { claudePid } = require(path.join(__dirname, '..', 'server', 'lib', 'agents', 'sessions'));
 
 let raw = '';
 process.stdin.setEncoding('utf8');

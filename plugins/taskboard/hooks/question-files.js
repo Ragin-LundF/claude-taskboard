@@ -11,7 +11,7 @@ const path = require('path');
 
 if (process.env.TASKBOARD_QUESTION_NUDGE === '0') process.exit(0);
 const { HOME } = require(path.join(__dirname, '..', 'server', 'lib', 'config'));
-const { request } = require(path.join(__dirname, '..', 'server', 'lib', 'node'));
+const { request } = require(path.join(__dirname, '..', 'server', 'lib', 'node', 'client'));
 const CACHE = path.join(HOME, '.question-file-nudges.json');
 const PATTERN = /(question|fragen)/i;
 
