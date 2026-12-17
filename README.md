@@ -6,7 +6,7 @@ browser, and keep an eye on your token usage and plan limits.
 
 It runs **only while Claude Code runs** (plus a short grace period so you can still answer): no daemon, no global server, no account, no npm install.
 
-![Taskboard: To do, In progress, Review and Blocked, finished cards in the bar at the bottom](docs/screenshots/board.jpg)
+![Taskboard: To do, In progress, Review and Blocked, finished cards in the bar at the bottom, agent pets in the corner](docs/screenshots/board.jpg)
 
 ---
 
@@ -194,12 +194,18 @@ Cards marked **auto** are mirrored automatically from an agent's own internal ta
   git; the board never writes over a file it didn't write). Finished cards show *committed* once a
   git commit after their work touches their files.
 
+![Reports, Timeline: one lane per agent with working, waiting and blocked times, and the project rules](docs/screenshots/reports-timeline.jpg)
+
+![Reports, Release: finished cards not in a release, and the 2.4.0 draft with changelog and test plan](docs/screenshots/reports-release.jpg)
+
 ### Assigning cards
 
 Agents usually set who works on a card when they start it. You can decide it yourself: open the
 card, click **Change** next to **Assigned to**, and tick one or more names. The picker lists you,
 the agents of the project (`.claude/agents/`), your own agents (`~/.claude/agents/`) and names
 already used on the project's cards. Type to filter, or type a new name and press Enter.
+
+![Card details with the assign picker open: you, and the agents with their avatars](docs/screenshots/assign-picker.jpg)
 
 - **It is a label, nothing starts.** The board never launches an agent. An agent sees the card as
   its own when it asks for its next card (`board_finish` with `next: true`): cards you gave it come
@@ -250,7 +256,7 @@ the usage panel.
 Both work without tokens: a `SessionStart` hook writes a tiny local file linking the Claude process
 to its session (`~/.claude/taskboard/sessions/`, kept three weeks) and prints nothing.
 
-![Card details: formatted description with checklist and table, facts, work sessions](docs/screenshots/card-details.jpg)
+![Card details: note, specification, checklist, an open question, assignment, file conflict, changes and work sessions](docs/screenshots/card-details.jpg)
 
 Agents write descriptions in Markdown: headings, **bold**, lists, `- [ ]` checklists, `code`, code
 blocks, tables and links are formatted. The checklist progress shows on the card and in its details.
@@ -316,6 +322,8 @@ grouped into one line ("3 steps: Read … · Bash Run tests"). Move it by its he
 its edges, or dock it left or right so the board stays usable. It reads Claude Code's own session
 log on your machine and uses no tokens.
 
+![Chat window docked on the right: Bob's conversation with grouped tool steps, the pets in the corner](docs/screenshots/chat.jpg)
+
 **Writing to the agent.** A plugin can't type into a running terminal, so your message takes the
 next way in. The line above the text field always says which one:
 
@@ -364,7 +372,7 @@ Agents push the questions they need answered to the board instead of only asking
 one at a time, or a whole list at once, for example from an `OPEN_QUESTIONS.md` with id,
 description and recommendation.
 
-![Inbox with a waiting agent, a test plan, typed options and a form](docs/screenshots/questions.jpg)
+![Inbox with a test plan and a formatted question: lists, a recommendation and options](docs/screenshots/questions.jpg)
 
 - **Recommendation** → answer with **Accept** (green) or **Reject** (red), optionally with a
   comment or an alternative.
