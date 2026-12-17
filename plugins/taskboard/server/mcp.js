@@ -10,7 +10,7 @@ const { detectProject, PORT, HOME } = require('./lib/config');
 const { BoardNode } = require('./lib/node');
 const a2ui = require('./lib/a2ui');
 
-const VERSION = '1.20.0';
+const VERSION = '1.21.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
@@ -66,7 +66,7 @@ const TOOLS = [
       properties: { tasks: { type: 'array', items: subtaskSchema }, parentId: { type: 'string' }, project: projectProp },
       required: ['tasks'],
     },
-    run: async (a) => formatCreated(await node.op('plan', agent(withProject(a)))),
+    run: async (a) => formatCreated(await node.op('plan', agent({ ...withProject(a), askerPid: process.ppid }))),
   },
   {
     name: 'board_add',
@@ -82,7 +82,7 @@ const TOOLS = [
     name: 'board_split',
     description: 'Split a task into subtasks; the parent finishes when all are done.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, subtasks: { type: 'array', items: subtaskSchema } }, required: ['id', 'subtasks'] },
-    run: async (a) => formatCreated(await node.op('split', agent(a))),
+    run: async (a) => formatCreated(await node.op('split', agent({ ...a, askerPid: process.ppid }))),
   },
   {
     name: 'board_start',
@@ -122,7 +122,8 @@ const TOOLS = [
         catch (e) { throw new Error(`testPlan: ${e.message}`); }
       }
       const t = await node.op('update', agent(rest));
-      let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.addedFindings && t.addedFindings.length ? `, findings ${t.addedFindings.join(', ')} added` : ''}${t.openFindings ? `, ${t.openFindings} open` : ''})`;
+      let out = `${t.id} updated (${t.status}${t.assignee ? `, ${t.assignee}` : ''}${t.checklist ? `, checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.addedFindings && t.addedFindings.length ? `, findings ${t.addedFindings.join(', ')} added` : ''}${t.openFindings ? `, ${t.openFindings} open` : ''})${t.assignKept ? ' · assignee set by the user, not changed' : ''}`;
+      if (t.gate) return `${out}\nNot moved to Review: ${t.gate.join('; ')}.${plan ? ' Test plan not sent.' : ''}`;
       if (plan) {
         const round = (t.testRounds != null ? t.testRounds : t.reworks || 0) + 1; // older board servers send no testRounds
         if (!testPlan.title) plan.spec.question = `Please test ${t.id}${round > 1 ? ` (round ${round})` : ''}: ${t.title}`;
@@ -255,9 +256,14 @@ const TOOLS = [
   },
   {
     name: 'board_answers',
-    description: 'Answers not yet received. ids: status/answer of specific questions (board or own ids), also if delivered before. Normally not needed: answers arrive automatically.',
-    inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, includeOpen: { type: 'boolean' }, format: { type: 'string', enum: ['text', 'a2ui'] } } },
+    description: 'Answers not yet received. ids: status/answer of specific questions (board or own ids), also if delivered before. Normally not needed: answers arrive automatically. close: only when the user tells you to answer or run tests yourself.',
+    inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' } }, includeOpen: { type: 'boolean' }, format: { type: 'string', enum: ['text', 'a2ui'] },
+      close: { type: 'array', items: { type: 'object' }, description: '[{id, answer}] or test plans [{id, passed:["1.1"] or "all", comment}]' }, by: { type: 'string' } } },
     run: async (a) => {
+      if (Array.isArray(a.close) && a.close.length) {
+        const r = await node.op('agentAnswer', agent({ items: a.close, by: a.by, project: project.path, pids: [process.ppid] }));
+        return r.closed.map((c) => (c.error ? `${c.id}: ${c.error}` : `${c.id} closed → ${c.answer}`)).join('\n');
+      }
       if (a.format === 'a2ui') {
         const r = await node.op('a2uiActions', { ids: a.ids, project: project.path });
         return r.messages.length ? r.messages.map((m) => JSON.stringify(m)).join('\n') : 'No answered questions.';
@@ -265,7 +271,7 @@ const TOOLS = [
       if (Array.isArray(a.ids) && a.ids.length) {
         const r = await node.op('questionStatus', { ids: a.ids, project: project.path });
         return r.questions.map((q) => (q.missing ? `${q.id}: not found on the board`
-          : `${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}"\n→ ${q.status === 'open' ? (q.later ? 'parked for later by the user' : 'still open (no answer yet)') : q.answer}`)).join('\n\n');
+          : `${q.id}${q.externalId ? ` [${q.externalId}]` : ''} "${q.question}"${q.items ? `\n${q.items.join('\n')}` : ''}\n→ ${q.status === 'open' ? (q.later ? 'parked for later by the user' : 'still open (no answer yet)') : q.answer}`)).join('\n\n');
       }
       const r = await node.op('takeAnswers', { pids: [process.ppid], project: project.path });
       const out = r.answers.length
@@ -411,8 +417,9 @@ let agentPidCache = null;
 /** The Claude process this MCP server belongs to (lets the board see when a card's agent stops). */
 /** One line for a started card, plus spec, open dependencies and where the last session stopped. */
 function startText(t) {
-  const lines = [`${t.id} in progress (${t.assignee || 'unassigned'}): ${t.title}${t.checklist ? ` · checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.spec ? ` · spec ${t.spec}` : ''}`];
+  const lines = [`${t.id} in progress (${(t.assignees || [t.assignee || 'unassigned']).join(', ')}): ${t.title}${t.checklist ? ` · checklist ${t.checklist.done}/${t.checklist.total}` : ''}${t.spec ? ` · spec ${t.spec}` : ''}`];
   if (t.waitsFor && t.waitsFor.length) lines.push(`Note: waits for ${t.waitsFor.join(', ')} (open)`);
+  if (t.userAssigned) lines.push(`Note: the user assigned this card to ${t.userAssigned.join(', ')}.`);
   const h = t.handover;
   if (h) {
     if (h.note) lines.push(`Last note: ${h.note}`);
@@ -446,7 +453,7 @@ function withProject(a) {
 
 function formatCreated(r) {
   const lines = r.created.map((t) => `${t.id}${t.parentId ? ` (under ${t.parentId})` : ''}: ${t.title}`);
-  return `Created ${r.created.length} task(s):\n${lines.join('\n')}`;
+  return `Created ${r.created.length} task(s):\n${lines.join('\n')}${r.approval ? `\nPlan waits for the user's approval (${r.approval}). Call board_wait; don't start these cards before.` : ''}`;
 }
 
 function formatList(r) {
@@ -457,7 +464,8 @@ function formatList(r) {
     const bits = [`[${t.status}]`, t.id];
     if (t.parentId) bits.push(`(sub of ${t.parentId})`);
     bits.push(t.title);
-    if (t.assignee) bits.push(`— ${t.assignee}`);
+    const who = (t.assignees || (t.assignee ? [t.assignee] : [])).map((n) => (n === 'user' ? 'the user' : n));
+    if (who.length) bits.push(`— ${who.join(', ')}`);
     if (t.project) bits.push(`{${t.project}}`);
     let s = bits.join(' ');
     if (t.reworks) s += ` (rework ${t.reworks})`;

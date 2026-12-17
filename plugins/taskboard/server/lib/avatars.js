@@ -94,7 +94,7 @@ class AvatarIndex {
     this.signature = '';
   }
 
-  scanDir(dir, into) {
+  scanDir(dir, into, list) {
     let names;
     try { names = fs.readdirSync(dir); } catch { return; }
     for (const n of names) {
@@ -103,16 +103,18 @@ class AvatarIndex {
       let text;
       try { if (fs.statSync(f).size > MAX_AGENT_FILE) continue; text = fs.readFileSync(f, 'utf8'); } catch { continue; }
       const fm = parseFrontmatter(text);
+      // 1.21: every agent's name (display name first) for the "Assigned to" picker; plugin agents are not listed
+      if (list) { const shown = String(fm.displayName || fm.name || n.replace(/\.md$/, '')).trim().slice(0, 80); if (shown && !list.some((x) => keyOf(x) === keyOf(shown))) list.push(shown); }
       if (!fm.avatar) continue;
-      const names = [fm.displayName, ...(fm.aliases || []), fm.name, n.replace(/\.md$/, '')].filter(Boolean);
+      const keys = [fm.displayName, ...(fm.aliases || []), fm.name, n.replace(/\.md$/, '')].filter(Boolean);
       const why = {};
       const svg = resolveSvg(fm.avatar, f, why);
-      this.report.push({ agent: names[0], names, file: f.replace(os.homedir(), '~'), avatar: fm.avatar, ok: !!svg, problem: svg ? null : why.problem });
+      this.report.push({ agent: keys[0], names: keys, file: f.replace(os.homedir(), '~'), avatar: fm.avatar, ok: !!svg, problem: svg ? null : why.problem });
       if (!svg) continue;
       const id = crypto.createHash('sha1').update(svg.file).digest('hex').slice(0, 16);
       this.next.set(id, svg);
       const url = `/api/avatar/${id}.svg?v=${Math.round(svg.mtimeMs)}`;
-      for (const k of new Set(names.map(keyOf))) if (k) into[k] = url;
+      for (const k of new Set(keys.map(keyOf))) if (k) into[k] = url;
     }
   }
 
@@ -122,16 +124,19 @@ class AvatarIndex {
     this.report = [];
     const global = {};
     for (const d of pluginAgentDirs()) this.scanDir(d, global);
-    for (const d of userAgentDirs()) this.scanDir(d, global); // user agents override plugin agents
+    const agents = { global: [], byProject: {} };
+    for (const d of userAgentDirs()) this.scanDir(d, global, agents.global); // user agents override plugin agents
     const byProject = {};
     for (const p of projectPaths) {
-      const own = {};
-      this.scanDir(path.join(p, '.claude', 'agents'), own);
+      const own = {}; const names = [];
+      this.scanDir(path.join(p, '.claude', 'agents'), own, names);
       if (Object.keys(own).length) byProject[p] = own;
+      if (names.length) agents.byProject[p] = names.sort((x, y) => x.localeCompare(y)).slice(0, 100);
     }
+    agents.global = agents.global.sort((x, y) => x.localeCompare(y)).slice(0, 100);
     this.files = this.next;
     this.next = null;
-    const view = { global, byProject, report: this.report };
+    const view = { global, byProject, report: this.report, agents };
     const sig = JSON.stringify(view);
     if (sig === this.signature) return false;
     this.signature = sig;

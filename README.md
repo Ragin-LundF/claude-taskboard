@@ -38,6 +38,17 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
   finish automatically.
 - **Who is working on what**: the agents' avatars in the header show who works, who waits for you
   and whose session has stopped; click them for details, or click an agent to see only their cards.
+- **Assign cards yourself**: give a card to one or more agents, or to yourself. Agents keep your
+  choice, take the cards you gave them first and leave yours alone.
+- **Let an agent test for you**: tell an agent in the chat to run a test plan or answer a question
+  itself, and it records the result on the board and closes it.
+- **Guard rails for parallel agents**: a warning when two agents change the same file, an optional
+  plan approval before agents start, and a gate that keeps cards out of Review until the checklist,
+  tests and findings are in order.
+- **Workflow templates**: create a feature (spec, UX review, build, review) or a bug fix as
+  assigned subtasks that wait for each other, in one step.
+- **Reports**: a timeline of who worked, waited or was blocked, insights on rework and review, and
+  release drafts (changelog and test plan) from finished cards.
 - **Card details**: click a card for a large view with three tabs (Overview, User tests, Activity):
   its formatted description (Markdown with checklists, tables and
   code), the agent's latest note, subtasks, questions and your decisions, work sessions with tokens,
@@ -125,7 +136,8 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Filter cards | Filter field (`/`): title, description, assignee or id (`T-12`) |
 | Jump anywhere | ⌘K / Ctrl+K: cards, questions, projects and actions |
 | Open a card | Click it (or Enter when it has focus): it opens in a large window with the tabs **Overview**, **User tests** and **Activity**. Esc or a click outside closes it |
-| Edit a card | Double-click it, hover → ✎, or **Edit** in its details (title, status, assignee, Markdown description with preview) |
+| Edit a card | Double-click it, hover → ✎, or **Edit** in its details (title, status, Markdown description with preview) |
+| Assign a card | In its details, **Assigned to → Change**: tick yourself, agents of the project or your own agents, or type a name (Enter adds it). It saves right away; **Clear** gives the card back to the agents. See [Assigning cards](#assigning-cards) |
 | Move a card | Drag it to another column, or click a status at the top of its details |
 | Finish a card | Drag it onto the **Finished** bar at the bottom (drag it back out to reopen it) |
 | See finished cards | The **Finished** bar shows the latest; ˄ or `D` opens all of them, grouped by day |
@@ -140,6 +152,9 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Put a question aside | **For later** on a question (`L` one by one) moves it to the inbox's **Later** tab: it no longer counts in the inbox number or turns the button red, and the agent is told once not to wait for it. **Back to inbox** moves it back; you can also answer it right in the *Later* tab |
 | Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
 | Usage and limits | The rings in the header or `U` |
+| Create a feature or bug fix from a template | **+** in *To do*, pick *Feature* or *Bug fix* next to the title, choose who does each step, Enter. Own templates: `~/.claude/taskboard/templates.json` (`[{"name": "…", "steps": [{"title": "…", "agent": "…"}]}]`) |
+| Timeline, insights, release drafts | **Reports** (`R` or ⌘K). See [Reports](#reports) |
+| Approve plans first, gate before Review | Reports → *Rules for* the project, or ⌘K |
 | Version | Under the title, with a dot that is green while the board is live; also at the top of ⌘K |
 
 Everything here runs in your browser and uses no tokens.
@@ -147,6 +162,52 @@ Everything here runs in your browser and uses no tokens.
 ![Finished cards: the bar at the bottom opened, grouped by day, with checkboxes for the archive](docs/screenshots/finished-dock.jpg)
 
 Cards marked **auto** are mirrored automatically from an agent's own internal task list.
+
+### Guard rails for parallel work
+
+- **File conflicts.** The board knows which files each agent edits. When two agents change the same
+  file within an hour, both cards get a red *file conflict* chip, the inbox lists them under
+  *Cards*, and the second agent gets one line asking it to agree with the other first.
+- **Approve plans first** (per project, off by default). A new plan from an agent stays in To do
+  with a *plan* chip, and you get a question in the inbox. Change or delete cards if you like, then
+  approve. Reject removes the planned cards and sends your comment, and the agent plans again.
+  Agents can't start planned cards.
+- **Gate before Review** (per project, on by default). An agent's move to Review is held back while
+  checklist items are open, the last test run failed or findings are open; the agent gets one line
+  with what is missing. You can move cards yourself at any time.
+
+### Reports
+
+`R` or ⌘K → *Reports*. Everything is worked out in the browser from data the board already has.
+
+- **Timeline**: one lane per agent for a day, with when it worked, waited for your answer or was
+  blocked. Hover a bar for the card.
+- **Insights**: cards sent back most often, files with the most review findings, average time in
+  Review, tokens per finished card and cards finished per day.
+- **Release**: tick finished cards, enter a version and create a release. You get a changelog draft
+  (titles and results) and a test plan draft (the cards' test plans or checklists). **Copy** it, or
+  **Write draft** to `.taskboard/releases/<version>.md` in the project (a folder that stays out of
+  git; the board never writes over a file it didn't write). Finished cards show *committed* once a
+  git commit after their work touches their files.
+
+### Assigning cards
+
+Agents usually set who works on a card when they start it. You can decide it yourself: open the
+card, click **Change** next to **Assigned to**, and tick one or more names. The picker lists you,
+the agents of the project (`.claude/agents/`), your own agents (`~/.claude/agents/`) and names
+already used on the project's cards. Type to filter, or type a new name and press Enter.
+
+- **It is a label, nothing starts.** The board never launches an agent. An agent sees the card as
+  its own when it asks for its next card (`board_finish` with `next: true`): cards you gave it come
+  first, then unassigned ones. Cards you gave to other names are skipped.
+- **Cards assigned to you** are left to you. An agent that tries to start one is told to leave it,
+  or to ask you to add it to the card.
+- **Agents keep your choice.** `board_start`, `board_update` and Claude's own task list can't
+  change it. If another agent starts the card anyway, the card keeps your names and its details say
+  who is working on it.
+- **Clear** removes your choice, and the agents assign the card again as before.
+- The card shows the avatars (up to three), the first name with "+2" for more, and a small 🔒.
+  An older board version shows only the first name.
 
 **Review and rework.** When a review follows, agents move a card to **Review** once it is
 implemented. The reviewer finishes it, or sends it back to In progress with the findings as its
@@ -164,6 +225,12 @@ at the end and click **Send test results**; points you didn't mark are sent as o
 stays in the card with its result, one tab per round. The agent gets
 one line back, e.g. `TEST PLAN: 4 of 6 passed — OPEN: 1.3 …; 2.2 … — comment: …`, finishes the card
 when everything passed, and otherwise fixes the open points and sends a new plan for round 2.
+
+**Let the agent test.** Tell the agent in the chat to run the test plan itself (or to answer an open
+question for you). It reads the numbered checks, runs them, and records the result with
+`board_answers` and `close`: which points passed, plus a comment. The test plan then shows
+*Tested by Bob*, open points become findings, and the agent carries on as if you had sent the
+result. **Change** reopens it if you disagree. Agents only do this when you ask.
 
 ![User tests in a card: round 2 with Pass and Open per point, round 1 with 3 of 4 passed, and the comment](docs/screenshots/test-plan.jpg)
 

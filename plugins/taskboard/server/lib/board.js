@@ -119,7 +119,105 @@ function tickOnFinish(t, unchecked) {
 
 /** Who does the work: the Claude process (and, from hooks, the session id prefix). */
 function who(a) {
-  return { pid: Number(a.agentPid) || null, session: a.session ? String(a.session).slice(0, 80) : null };
+  return { pid: Number(a.agentPid) || null, session: a.session ? String(a.session).slice(0, 80) : null, name: str(a.assignee, 80).trim() || null };
+}
+
+// ---- 1.21: the user assigns cards (one or more agents, and/or "user"); agents keep that choice
+const USER = 'user';
+const nameKey = (n) => String(n || '').toLowerCase().replace(/[\s_\-]+/g, '');
+/** Names the user picked: trimmed, "you"/"me" become "user", no duplicates, at most 6. */
+function cleanAssignees(list) {
+  const out = []; const seen = new Set();
+  for (const raw of Array.isArray(list) ? list : list == null ? [] : [list]) {
+    let n = str(raw, 80).trim();
+    if (!n) continue;
+    if (['you', 'me', 'user', 'myself'].includes(n.toLowerCase())) n = USER;
+    const k = nameKey(n);
+    if (!k || seen.has(k)) continue;
+    seen.add(k); out.push(n);
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+const lockedByUser = (t) => t.assignedBy === 'user' && Array.isArray(t.assignees) && t.assignees.length > 0;
+const userOnly = (t) => lockedByUser(t) && t.assignees.every((n) => n === USER);
+/** The agent working on the card right now (open work period), else the agent assignee. */
+function workerName(t) {
+  const w = (t.work || [])[(t.work || []).length - 1];
+  if (w && !w.to && w.name) return w.name;
+  return t.assignee && t.assignee !== USER ? t.assignee : null;
+}
+/** Sets the user's list (locks it) or clears it (empty list: back to the agents). */
+function setAssignees(t, list) {
+  const names = cleanAssignees(list);
+  if (names.length) { t.assignees = names; t.assignee = names[0]; t.assignedBy = 'user'; }
+  else { delete t.assignees; delete t.assignedBy; const w = t.status === 'in_progress' ? workerName(t) : null; t.assignee = w && w !== USER ? w : null; }
+}
+/** An agent sets the assignee: ignored while the user's list is in force. Returns false when ignored. */
+function agentAssign(t, name) {
+  if (lockedByUser(t)) return false;
+  t.assignee = str(name, 80).trim() || null;
+  return true;
+}
+// ---- 1.21 part 3: project options, plan approval, gate before Review, file conflicts
+const projOpt = (state, project, key, dflt) => { const v = (state.projects[project] || {})[key]; return v == null ? dflt : !!v; };
+/** What keeps a card out of Review: open checklist items, a failed last test run, open findings. */
+function gateMissing(t) {
+  const miss = [];
+  const open = checklistItems(t.description).map((x, i) => (x.done ? null : i + 1)).filter(Boolean);
+  if (open.length) miss.push(`checklist ${open.join(', ')} open (tick met items with check)`);
+  if (t.tests && t.tests.ok === false) miss.push('tests failed');
+  const f = (t.findings || []).filter((x) => !x.fixed).map((x) => x.id);
+  if (f.length) miss.push(`findings ${f.join(', ')} open`);
+  return miss;
+}
+/** Plan approval answered: approve (accept, option "Approve", dismissed) or discard the still planned cards. */
+function settlePlans(state) {
+  let n = 0;
+  for (const q of Object.values(state.questions || {})) {
+    if (!q.planFor || q.planSettled || q.status !== 'answered') continue;
+    q.planSettled = true; n++;
+    const ok = q.dismissed || q.decision === 'accept' || (q.decision === 'option' && /approve/i.test(q.chosenOption || '')) || (q.decision === 'answer' && /^\s*(yes|ok|approve)/i.test(q.comment || ''));
+    for (const id of q.planFor) {
+      const t = state.tasks[id];
+      if (!t || t.planned !== q.id) continue;
+      if (ok) delete t.planned;
+      else { for (const k of childrenOf(state, id)) delete state.tasks[k.id]; delete state.tasks[id]; }
+    }
+  }
+  return n;
+}
+/** Hook reported edits: warn when another agent's card in progress changed the same file in the last hour. */
+function checkConflicts(state, t, rels) {
+  const since = Date.now() - 3600000;
+  const me = workerName(t); const myPid = ((t.work || [])[(t.work || []).length - 1] || {}).pid;
+  for (const o of Object.values(state.tasks)) {
+    if (o === t || o.project !== t.project || o.status !== 'in_progress' || o.archived || !Array.isArray(o.files)) continue;
+    const ow = (o.work || [])[(o.work || []).length - 1];
+    if (!ow || ow.to) continue;
+    const other = workerName(o);
+    if ((ow.pid && myPid && ow.pid === myPid) || (other && me && nameKey(other) === nameKey(me))) continue; // the same agent
+    for (const rel of rels) {
+      const f = o.files.find((x) => x.path === rel && !x.root && Date.parse(x.at) >= since);
+      if (!f) continue;
+      t.conflicts = Array.isArray(t.conflicts) ? t.conflicts : [];
+      if (t.conflicts.some((c) => c.path === rel && c.with === o.id)) continue;
+      t.conflicts.push({ path: rel, with: o.id, by: other || null, at: now() });
+      o.conflicts = Array.isArray(o.conflicts) ? o.conflicts : [];
+      if (!o.conflicts.some((c) => c.path === rel && c.with === t.id)) o.conflicts.push({ path: rel, with: t.id, by: me || null, at: now() });
+      if (t.conflicts.length > 20) t.conflicts.splice(0, t.conflicts.length - 20);
+      if (o.conflicts.length > 20) o.conflicts.splice(0, o.conflicts.length - 20);
+      pushMessage(state, { kind: 'conflict', project: t.project, to: me, taskId: t.id, text: `Heads-up: ${rel} is also being changed by ${other || 'another agent'} on ${o.id}. Agree on who changes it before you go on.` });
+    }
+  }
+}
+
+/** Is the card free for this agent to take as its next card? 2 = assigned to it, 1 = unassigned, 0 = not for it. */
+function fitsWorker(t, name) {
+  const k = nameKey(name);
+  const list = lockedByUser(t) ? t.assignees : t.assignee ? [t.assignee] : [];
+  if (!list.length) return 1;
+  return k && list.some((n) => n !== USER && nameKey(n) === k) ? 2 : 0;
 }
 
 /**
@@ -132,8 +230,9 @@ function trackWork(t, w) {
   let open = t.work.length && !t.work[t.work.length - 1].to ? t.work[t.work.length - 1] : null;
   if (t.status === 'in_progress') {
     if (open && w.pid && open.pid && open.pid !== w.pid) { open.to = now(); open = null; }
-    if (!open) t.work.push({ pid: w.pid, session: w.session, name: t.assignee || null, from: now(), to: null });
-    else { if (!open.pid && w.pid) open.pid = w.pid; if (!open.session && w.session) open.session = w.session; if (!open.name && t.assignee) open.name = t.assignee; }
+    const nm = w.name || (t.assignee && t.assignee !== USER ? t.assignee : null);
+    if (!open) t.work.push({ pid: w.pid, session: w.session, name: nm, from: now(), to: null });
+    else { if (!open.pid && w.pid) open.pid = w.pid; if (!open.session && w.session) open.session = w.session; if (!open.name && nm) open.name = nm; }
     if (t.work.length > 40) t.work.splice(0, t.work.length - 40);
   } else if (open) open.to = now();
 }
@@ -143,7 +242,7 @@ function setStatus(t, status, w, unchecked) {
     // back from Finished or Review means rework: count it and keep the reason (the card's note)
     if ((t.status === 'done' || t.status === 'review') && (status === 'in_progress' || status === 'todo' || status === 'blocked')) {
       t.reworks = Array.isArray(t.reworks) ? t.reworks : [];
-      t.reworks.push({ at: now(), from: t.status, by: (w && w.pid) || (w && w.session) ? t.assignee || null : null, reason: t.note || null });
+      t.reworks.push({ at: now(), from: t.status, by: (w && w.pid) || (w && w.session) ? (w.name || workerName(t)) : null, reason: t.note || null });
       if (t.reworks.length > 20) t.reworks.splice(0, t.reworks.length - 20);
     }
     // an agent finishing a card meets its acceptance criteria (except the ones it names)
@@ -155,7 +254,7 @@ function setStatus(t, status, w, unchecked) {
     // entering review: remember the card's files, so the next review sees what changed since
     if (status === 'review') {
       t.reviews = Array.isArray(t.reviews) ? t.reviews : [];
-      t.reviews.push({ at: now(), by: t.assignee || null, files: Object.fromEntries((t.files || []).map((f) => [f.path, f.hash])) });
+      t.reviews.push({ at: now(), by: (w && w.name) || workerName(t), files: Object.fromEntries((t.files || []).map((f) => [f.path, f.hash])) });
       if (t.reviews.length > 10) t.reviews.splice(0, t.reviews.length - 10);
     }
   }
@@ -197,7 +296,7 @@ function effectiveLimits(state) {
 }
 
 function brief(t) {
-  return { id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId };
+  return { id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId, ...(lockedByUser(t) ? { assignees: t.assignees.slice() } : {}) };
 }
 
 
@@ -345,9 +444,28 @@ function notesFor(state, a) {
 
 function messageText(m) {
   if (m.kind === 'pause') return m.text;
-  if (m.kind === 'budget' || m.kind === 'later') return m.text;
+  if (m.kind === 'budget' || m.kind === 'later' || m.kind === 'conflict') return m.text;
   return `Message from the user${m.to ? ` to ${m.to}` : ''}${m.taskId ? ` (${m.taskId})` : ''}: ${m.text}`;
 }
+/** 1.21: a release as Markdown: changelog draft (card titles and results) and test plan draft (the cards' test plan checks). */
+function releaseMarkdown(state, r) {
+  const name = (state.projects[r.project] || {}).name || r.project;
+  const cards = r.cards.map((id) => state.tasks[id]).filter(Boolean);
+  const lines = ['<!-- taskboard release -->', `# ${name} ${r.version}`, '', `Draft from the taskboard, ${String(r.at).slice(0, 10)}. ${cards.length} card${cards.length === 1 ? '' : 's'}.`, '', '## Changelog', ''];
+  for (const t of cards) lines.push(`- ${t.title}${t.note ? ` — ${String(t.note).replace(/\s+/g, ' ').slice(0, 200)}` : ''} (${t.id})`);
+  lines.push('', '## Test plan', '');
+  for (const t of cards) {
+    const plans = Object.values(state.questions || {}).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+    const last = plans[plans.length - 1];
+    const items = [];
+    if (last) (last.spec.sections || []).forEach((sec) => sec.items.forEach((it) => items.push(it.label)));
+    else checklistItems(t.description).forEach((it) => items.push(it.text));
+    if (!items.length) continue;
+    lines.push(`### ${t.id} ${t.title}`, '', ...items.map((x) => `- [ ] ${x}`), '');
+  }
+  return lines.join('\n');
+}
+
 /** Decision log of a project as Markdown (also written to DECISIONS.md on request). */
 function decisionsMarkdown(state, project) {
   const qs = Object.values(state.questions || {}).filter((q) => q.project === project && q.status === 'answered' && !q.hidden && q.kind !== 'TestPlan')
@@ -361,15 +479,35 @@ function decisionsMarkdown(state, project) {
   return lines.join('\n');
 }
 
+/** Plan approval (project option): the new cards wait as "planned" and the user gets one question. */
+function askPlan(state, a, project, created, parentId) {
+  if (!(a.agentPid || a.session) || !created.length || !projOpt(state, project, 'approvePlans', false)) return null;
+  const ids = created.map((c) => c.id);
+  const titles = created.slice(0, 8).map((c) => `- ${c.id} ${c.title}`).join('\n') + (created.length > 8 ? `\n- … ${created.length - 8} more` : '');
+  const q = ops.ask(state, {
+    project, question: `Approve the plan${parentId ? ` for ${parentId}` : ''}: ${ids[0]}${ids.length > 1 ? ` to ${ids[ids.length - 1]}` : ''} (${ids.length} card${ids.length > 1 ? 's' : ''})?`,
+    details: `${titles}\n\nEdit or delete cards on the board first if you like. Reject discards the cards still planned; your comment goes to the agent.`,
+    recommendation: 'Approve the plan', askedBy: str(a.askedBy || a.assignee, 80) || null, askerPid: Number(a.askerPid) || Number(a.agentPid) || null,
+    taskId: parentId || null,
+  });
+  state.questions[q.id].planFor = ids;
+  for (const id of ids) state.tasks[id].planned = q.id;
+  return q.id;
+}
+
 /** Start a card and tell the agent what it needs: spec link, open dependencies, and where the last session stopped. */
 function startCard(state, t, a) {
+  const isAgent = !!(a.agentPid || a.session);
+  if (isAgent && t.planned) throw new Error(`${t.id} waits for the user's plan approval (${t.planned}). Call board_wait for the answer.`);
+  if (isAgent && userOnly(t)) throw new Error(`${t.id} is assigned to the user on the board. Leave it to them, or ask them to add you to the card.`);
   const hadWork = (t.work || []).length > 0;
   const prevNote = t.note;
-  if (a.assignee) t.assignee = str(a.assignee, 80).trim();
+  if (a.assignee) { if (isAgent) agentAssign(t, a.assignee); else setAssignees(t, [a.assignee]); }
   if (a.note !== undefined) t.note = str(a.note, 1000) || null;
   setStatus(t, 'in_progress', who(a));
   t.archived = false;
   const out = { ...brief(t), spec: t.spec || null, waitsFor: openDeps(state, t) };
+  if (isAgent && lockedByUser(t) && a.assignee && fitsWorker(t, a.assignee) !== 2) out.userAssigned = t.assignees.map((n) => (n === USER ? 'the user' : n));
   if (hadWork) {
     const open = checklistItems(t.description).map((x, i) => (x.done ? null : i + 1)).filter(Boolean);
     const files = (t.files || []).slice(-10).map((f) => f.path.split('/').pop());
@@ -744,7 +882,10 @@ const ops = {
         || Object.values(state.questions).find((x) => (x.externalId || '').toUpperCase() === w);
       if (!q) { out.push({ id: w, missing: true }); continue; }
       deliver(state, q);
-      out.push(qBrief(q));
+      const b = qBrief(q);
+      if (q.kind === 'TestPlan') b.items = []; // 1.21: numbered checks, for an agent that runs the test itself
+      if (q.kind === 'TestPlan') (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((x, j) => b.items.push(`${i + 1}.${j + 1} ${x.label}`)));
+      out.push(b);
     }
     return { questions: out };
   },
@@ -778,7 +919,7 @@ const ops = {
       const r = structuredAnswer(q, decision, a.context, text);
       Object.assign(q, {
         status: 'answered', decision, comment: text || null, chosenOption: null, answer: withFiles(r.summary, files), answerContext: { ...r.context, ...ctxFiles },
-        attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
+        attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null, answeredBy: null,
       });
       dropLaterNotice(state, q.id);
       // open points of a user test become findings on the card (once per test plan)
@@ -797,16 +938,59 @@ const ops = {
       status: 'answered', decision, comment: text || null, chosenOption: option || null,
       answer: withFiles(composeAnswer(q, decision, text || (decision === 'answer' ? 'See the attached files.' : ''), option), files),
       answerContext: { decision, ...(option ? { choice: option } : {}), ...(text ? { comment: text } : {}), ...ctxFiles },
-      attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null,
+      attachments: files, dismissed: false, later: null, answeredAt: now(), delivered: false, deliveredAt: null, answeredBy: null,
     });
     dropLaterNotice(state, q.id);
     return qBrief(q);
   },
 
+  /**
+   * 1.21: an agent answers or closes questions and test plans itself, when the user told it to in the chat.
+   * items: [{ id, answer?, passed?: ["1.1"] | "all", comment? }]. Test plans may be recorded again (the earlier result is kept in prevAnswer).
+   */
+  agentAnswer(state, a) {
+    const by = str(a.by, 80).trim() || 'agent';
+    const pid = Number(a.agentPid) || null;
+    const out = [];
+    for (const it of Array.isArray(a.items) ? a.items.slice(0, 30) : []) {
+      let q;
+      try { q = state.questions[resolveQid(state, it && it.id)]; } catch {
+        const ext = findByExternal(state, a.project, it && it.id); if (!ext) { out.push({ id: String((it && it.id) || ''), error: 'not found' }); continue; } q = ext;
+      }
+      const isTest = q.kind === 'TestPlan';
+      if (q.status !== 'open' && !isTest) { out.push({ id: q.id, error: `already answered: ${String(q.answer || '').slice(0, 80)}` }); continue; }
+      const comment = str(it.comment, 2000).trim();
+      if (q.status !== 'open') q.prevAnswer = { answer: q.answer, answerContext: q.answerContext || null, answeredAt: q.answeredAt, answeredBy: q.answeredBy || 'user', attachments: q.attachments || [] };
+      if (isTest) {
+        const ids = []; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((x, j) => ids.push(`${i + 1}.${j + 1}`)));
+        const passed = it.passed === 'all' || it.passed === true ? ids : Array.isArray(it.passed) ? it.passed.map((x) => String(x).trim()) : [];
+        const r = structuredAnswer(q, 'submit', { passed }, comment);
+        Object.assign(q, { status: 'answered', decision: 'submit', comment: comment || null, chosenOption: null, answer: r.summary, answerContext: r.context, attachments: [], dismissed: false, later: null, answeredAt: now(), answeredBy: by });
+        const t = q.taskId && state.tasks[q.taskId];
+        if (t && !q.findingsAdded && (r.context.open || []).length) {
+          const labels = {}; (q.spec.sections || []).forEach((sec, i) => sec.items.forEach((x, j) => { labels[`${i + 1}.${j + 1}`] = x.label; }));
+          const round = Object.values(state.questions).filter((x) => x.taskId === t.id && x.kind === 'TestPlan' && !x.hidden).length;
+          addFindings(t, r.context.open.map((id) => ({ text: `${id} ${labels[id] || ''}`.trim(), severity: 'medium' })), by, round);
+          q.findingsAdded = true;
+        }
+      } else {
+        const text = str(it.answer, 4000).trim();
+        Object.assign(q, { status: 'answered', decision: 'answer', comment: text || null, chosenOption: null, answer: text || `Closed by ${by} without an answer`, answerContext: { decision: 'answer', ...(text ? { comment: text } : {}) }, attachments: [], dismissed: !text, later: null, answeredAt: now(), answeredBy: by });
+      }
+      // the agent knows its own answer; another asker (e.g. waiting with board_wait) still receives it
+      const own = !q.askerPid || q.askerPid === pid || (a.pids || []).map(Number).includes(Number(q.askerPid));
+      q.delivered = !!own; q.deliveredAt = own ? now() : null;
+      dropLaterNotice(state, q.id);
+      out.push({ id: q.id, answer: q.answer });
+    }
+    if (!out.length) throw new Error('items is required: [{id, answer} or {id, passed}]');
+    return { closed: out };
+  },
+
   /** Reopen an answered question (the user changed their mind). */
   reopen(state, a) {
     const q = state.questions[resolveQid(state, a.id)];
-    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, attachments: [], dismissed: false, later: null, answeredAt: null, delivered: false, deliveredAt: null });
+    Object.assign(q, { status: 'open', decision: null, comment: null, chosenOption: null, answer: null, answerContext: null, attachments: [], dismissed: false, later: null, answeredAt: null, delivered: false, deliveredAt: null, answeredBy: null });
     return qBrief(q);
   },
 
@@ -968,7 +1152,7 @@ const ops = {
     if (a.withNotes) {
       for (const n of notesFor(state, a)) {
         const busy = Object.values(state.tasks).find((t) => t.project === n.project && t.status === 'in_progress' && (t.work || []).some((w) => w.pid && pids.has(w.pid)));
-        Object.assign(n, { status: 'received', receivedAt: now(), receivedBy: str(a.agentType || (busy && busy.assignee), 80) || null });
+        Object.assign(n, { status: 'received', receivedAt: now(), receivedBy: str(a.agentType || (busy && workerName(busy)), 80) || null });
         msgs.push({ id: n.id, kind: 'note', text: noteText(n) });
       }
     }
@@ -1008,6 +1192,16 @@ const ops = {
     return { id: n.id, hidden: true };
   },
 
+  /** 1.21: the user sets who should do a card (board UI only). Empty list hands it back to the agents. */
+  assign(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    const before = JSON.stringify([t.assignee, t.assignees || null, t.assignedBy || null]);
+    setAssignees(t, a.assignees);
+    if (JSON.stringify([t.assignee, t.assignees || null, t.assignedBy || null]) === before) return { __noChange: true, ...brief(t) };
+    t.updatedAt = now();
+    return brief(t);
+  },
+
   add(state, a) {
     return brief(createTask(state, a));
   },
@@ -1016,7 +1210,8 @@ const ops = {
     const out = [];
     const parentId = a.parentId ? resolveId(state, a.parentId) : null;
     planNodes(state, a.tasks, { project: a.project, projectName: a.projectName, source: a.source || 'agent' }, parentId, out);
-    return { created: out };
+    const approval = out.length >= 2 ? askPlan(state, a, parentId ? state.tasks[parentId].project : a.project, out) : null;
+    return { created: out, ...(approval ? { approval } : {}) };
   },
 
   split(state, a) {
@@ -1024,14 +1219,75 @@ const ops = {
     if (!Array.isArray(a.subtasks) || !a.subtasks.length) throw new Error('subtasks must be a non-empty array');
     const out = [];
     planNodes(state, a.subtasks, { project: state.tasks[id].project, source: a.source || 'agent' }, id, out);
-    return { parent: id, created: out };
+    const approval = askPlan(state, a, state.tasks[id].project, out, id);
+    return { parent: id, created: out, ...(approval ? { approval } : {}) };
+  },
+
+  /** 1.21: per-project switches set on the board: approvePlans (default off), reviewGate (default on). */
+  setProjectOption(state, a) {
+    const v = state.projects[a.project];
+    if (!v) throw new Error('Project not found on the board');
+    if (!['approvePlans', 'reviewGate'].includes(a.key)) throw new Error(`Unknown option ${a.key}`);
+    v[a.key] = !!a.value;
+    return { [a.key]: v[a.key] };
+  },
+
+  /** 1.21: the user creates cards from a workflow template (parent + steps, each assigned and waiting for the one before). */
+  addTemplate(state, a) {
+    const title = str(a.title, 300).trim();
+    if (!title) throw new Error('title is required');
+    const steps = (Array.isArray(a.steps) ? a.steps : []).filter((x) => x && str(x.title, 200).trim()).slice(0, 12);
+    if (!steps.length) throw new Error('the template has no steps');
+    const parent = createTask(state, { project: a.project, projectName: a.projectName, title, description: str(a.description), source: 'ui' });
+    const out = [brief(parent)]; let prev = null;
+    for (const st of steps) {
+      const t = createTask(state, { project: a.project, title: `${str(st.title, 200).trim()}: ${title}`.slice(0, 300), description: str(st.description), parentId: parent.id, source: 'ui', dependsOn: prev ? [prev] : undefined });
+      if (st.agent && str(st.agent, 80).trim()) setAssignees(t, [st.agent]);
+      out.push(brief(t)); prev = t.id;
+    }
+    return { created: out };
+  },
+
+  /** 1.21: a release groups finished cards under a version (drafts of changelog and test plan are built in the UI). */
+  addRelease(state, a) {
+    const version = str(a.version, 40).trim();
+    if (!version) throw new Error('version is required');
+    if (!state.projects[a.project]) throw new Error('Project not found on the board');
+    state.releases = Array.isArray(state.releases) ? state.releases : [];
+    if (state.releases.some((r) => r.project === a.project && r.version === version)) throw new Error(`Release ${version} already exists`);
+    const ids = (a.ids || []).map((i) => resolveId(state, i)).filter((id) => state.tasks[id].project === a.project && state.tasks[id].status === 'done');
+    if (!ids.length) throw new Error('pick at least one finished card');
+    for (const id of ids) state.tasks[id].release = version;
+    const r = { id: `R-${state.releases.length + 1}-${Date.now().toString(36)}`, project: a.project, version, cards: ids, at: now() };
+    state.releases.push(r);
+    return r;
+  },
+
+  removeRelease(state, a) {
+    const r = (state.releases || []).find((x) => x.id === a.id);
+    if (!r) throw new Error('Release not found');
+    for (const id of r.cards) if (state.tasks[id] && state.tasks[id].release === r.version) delete state.tasks[id].release;
+    state.releases = state.releases.filter((x) => x !== r);
+    return { removed: r.id };
+  },
+
+  /** Leader: a git commit after the card's first edit touched its files. */
+  markCommitted(state, a) {
+    const t = state.tasks[resolveId(state, a.id)];
+    if (t.committed && t.committed.hash === a.hash) return { __noChange: true };
+    t.committed = { hash: str(a.hash, 64), at: str(a.at, 40) || now() };
+    return { id: t.id };
   },
 
   update(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
     if (a.title != null) t.title = str(a.title, 300).trim() || t.title;
     if (a.description != null) t.description = str(a.description);
-    if (a.assignee !== undefined) t.assignee = str(a.assignee, 80).trim() || null;
+    let assignKept = false;
+    if (a.assignee !== undefined) {
+      if (a.agentPid || a.session) assignKept = !agentAssign(t, a.assignee) && nameKey(a.assignee) !== nameKey(t.assignee);
+      else setAssignees(t, str(a.assignee, 80).trim() ? [a.assignee] : []);
+    }
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
     if (a.check != null || a.uncheck != null) {
       const items = checklistItems(t.description);
@@ -1046,13 +1302,18 @@ const ops = {
     }
     let addedFindings = [];
     if (a.findings != null) addedFindings = addFindings(t, a.findings, a.by || (a.agentPid ? 'agent' : 'user'), reviewRound(t));
-    if (a.fixed != null) setFixed(t, a.fixed, a.by || (a.agentPid ? t.assignee : 'user'), true);
-    if (a.status != null) setStatus(t, normStatus(a.status), who(a), a.unchecked);
+    if (a.fixed != null) setFixed(t, a.fixed, a.by || (a.agentPid ? workerName(t) : 'user'), true);
+    let gate = null;
+    if (a.status != null) {
+      const ns = normStatus(a.status);
+      if (ns === 'review' && t.status !== 'review' && (a.agentPid || a.session) && projOpt(state, t.project, 'reviewGate', true)) { const miss = gateMissing(t); if (miss.length) gate = miss; }
+      if (!gate) setStatus(t, ns, who(a), a.unchecked);
+    }
     t.updatedAt = now();
     const ck = checklistItems(t.description);
     // test plans already sent for this card, so the next plan is named by its own round (not by review reworks)
     const testRounds = Object.values(state.questions || {}).filter((q) => q.taskId === t.id && q.kind === 'TestPlan' && !q.hidden).length;
-    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, testRounds, addedFindings, openFindings: (t.findings || []).filter((f) => !f.fixed).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
+    return { ...brief(t), project: t.project, reworks: (t.reworks || []).length, testRounds, addedFindings, ...(assignKept ? { assignKept: true } : {}), ...(gate ? { gate } : {}), openFindings: (t.findings || []).filter((f) => !f.fixed).length, checklist: ck.length ? { done: ck.filter((x) => x.done).length, total: ck.length } : undefined };
   },
 
   start(state, a) {
@@ -1062,6 +1323,7 @@ const ops = {
 
   finish(state, a) {
     const t = state.tasks[resolveId(state, a.id)];
+    const me = str(a.assignee, 80).trim() || workerName(t); // who finishes: read before the work period closes
     if (a.note !== undefined) t.note = str(a.note, 1000) || null;
     setStatus(t, 'done', who(a), a.unchecked);
     const ck = checklistItems(t.description);
@@ -1069,9 +1331,10 @@ const ops = {
     if (a.next) {
       // the next card to do in this project: board order (by number), no open dependencies, mine or unassigned first
       const n = (x) => Number(String(x.id).slice(2)) || 0;
-      const cands = Object.values(state.tasks).filter((x) => x.project === t.project && x.status === 'todo' && !x.archived && !childrenOf(state, x.id).length && !openDeps(state, x).length).sort((x, y) => n(x) - n(y));
-      const next = cands.find((x) => !x.assignee || x.assignee === t.assignee) || null;
-      out.next = next ? startCard(state, next, { ...a, assignee: t.assignee || a.assignee, note: undefined }) : null;
+      const cands = Object.values(state.tasks).filter((x) => x.project === t.project && x.status === 'todo' && !x.archived && !x.planned && !childrenOf(state, x.id).length && !openDeps(state, x).length).sort((x, y) => n(x) - n(y));
+      // cards the user (or an agent) gave to this agent first, then unassigned ones; never other names' or the user's
+      const next = cands.find((x) => fitsWorker(x, me) === 2) || cands.find((x) => fitsWorker(x, me) === 1) || null;
+      out.next = next ? startCard(state, next, { ...a, assignee: me || undefined, note: undefined }) : null;
     }
     return out;
   },
@@ -1144,6 +1407,7 @@ const ops = {
         t.files.push(entry);
       }
       if (t.files.length > 200) t.files.splice(0, t.files.length - 200);
+      if (!root) checkConflicts(state, t, (a.files || []).slice(0, 20).map((f) => relPath(a.project, f.path)).filter(Boolean));
     }
     return { cards: cards.map((t) => t.id) };
   },
@@ -1196,6 +1460,12 @@ const ops = {
   },
 
   /** Read-only: the project's decision log as Markdown. */
+  releaseDraft(state, a) {
+    const r = (state.releases || []).find((x) => x.id === a.id);
+    if (!r) throw new Error('Release not found');
+    return { markdown: releaseMarkdown(state, r), version: r.version, project: r.project };
+  },
+
   decisions(state, a) {
     if (!state.projects[a.project]) throw new Error('Project not found on the board');
     return { markdown: decisionsMarkdown(state, a.project) };
@@ -1255,14 +1525,14 @@ const ops = {
       if (!t || !t.budget) continue;
       if (c.tokens >= t.budget && !t.budgetWarned && t.status !== 'done') {
         t.budgetWarned = true; changed = true;
-        pushMessage(state, { kind: 'budget', project: t.project, to: t.assignee, taskId: t.id, text: `Token budget for ${t.id} reached (${Math.round(c.tokens / 1000)}k of ${Math.round(t.budget / 1000)}k). Finish the current step and ask the user before you continue.` });
+        pushMessage(state, { kind: 'budget', project: t.project, to: workerName(t), taskId: t.id, text: `Token budget for ${t.id} reached (${Math.round(c.tokens / 1000)}k of ${Math.round(t.budget / 1000)}k). Finish the current step and ask the user before you continue.` });
       }
     }
     for (const p of a.projects || []) {
       const v = state.projects[p.project];
       if (!v || !v.budgetDaily || p.tokens < v.budgetDaily || v.budgetWarnedDay === a.day) continue;
       v.budgetWarnedDay = a.day; changed = true;
-      const agents = [...new Set(Object.values(state.tasks).filter((t) => t.project === p.project && t.status === 'in_progress' && t.assignee).map((t) => t.assignee))];
+      const agents = [...new Set(Object.values(state.tasks).filter((t) => t.project === p.project && t.status === 'in_progress' && workerName(t)).map((t) => workerName(t)))];
       for (const to of agents.length ? agents : [null]) pushMessage(state, { kind: 'budget', project: p.project, to, text: `Daily token budget for ${v.name} reached (${Math.round(p.tokens / 1000)}k of ${Math.round(v.budgetDaily / 1000)}k). Finish the current step and ask the user before you continue.` });
     }
     return changed ? { warned: true } : { __noChange: true };
@@ -1283,7 +1553,7 @@ const ops = {
     return {
       project: a.allProjects ? null : (state.projects[a.project] || {}).name || a.project,
       tasks: tasks.map((t) => ({
-        id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId,
+        id: t.id, title: t.title, status: t.status, assignee: t.assignee, parentId: t.parentId, assignees: lockedByUser(t) ? t.assignees : undefined,
         description: t.description || undefined, note: t.note || undefined, reworks: t.reworks && t.reworks.length ? t.reworks.length : undefined,
         project: a.allProjects ? (state.projects[t.project] || {}).name : undefined,
       })),
@@ -1305,7 +1575,7 @@ const ops = {
       const existing = findExternal(state, key);
       if (existing) {
         setStatus(existing, status, who(a));
-        if (status === 'in_progress' && !existing.assignee) existing.assignee = a.assignee || null;
+        if (status === 'in_progress' && !existing.assignee && !lockedByUser(existing)) existing.assignee = a.assignee || null;
       } else {
         createTask(state, { project: a.project, title: content, status, assignee: status === 'in_progress' ? a.assignee : null, source: 'mirror', externalKey: key, agentPid: a.agentPid, session: a.session });
       }
@@ -1331,10 +1601,10 @@ const ops = {
     if (a.status === 'deleted') { delete state.tasks[t.id]; return { ok: true }; }
     if (a.subject) t.title = str(a.subject, 300);
     if (a.description) t.description = str(a.description);
-    if (a.owner) t.assignee = str(a.owner, 80);
+    if (a.owner) agentAssign(t, a.owner);
     if (a.status) {
       const s = normStatus(a.status, t.status);
-      if (s === 'in_progress' && !t.assignee) t.assignee = a.assignee || null;
+      if (s === 'in_progress' && !t.assignee && !lockedByUser(t)) t.assignee = a.assignee || null;
       setStatus(t, s, who(a));
     }
     t.updatedAt = now();
@@ -1342,7 +1612,7 @@ const ops = {
   },
 };
 
-const READ_ONLY = new Set(['list', 'getQuestion', 'limitsGet', 'listQuestions', 'projectActive', 'pendingFor', 'waitSupportGet', 'pauseState', 'reviewInfo', 'decisions']);
+const READ_ONLY = new Set(['releaseDraft', 'list', 'getQuestion', 'limitsGet', 'listQuestions', 'projectActive', 'pendingFor', 'waitSupportGet', 'pauseState', 'reviewInfo', 'decisions']);
 
 function apply(state, op, args) {
   const fn = ops[op];
@@ -1351,11 +1621,11 @@ function apply(state, op, args) {
   const result = fn(state, args || {});
   const changed = !READ_ONLY.has(op) && !(result && result.__noChange);
   if (changed || op === 'cleanup') {
-    const settled = settleAllDuplicates(state);
+    const settled = settleAllDuplicates(state) + settlePlans(state);
     if (changed || settled) { rollup(state); state.rev++; }
     return { result, changed: changed || settled > 0 };
   }
   return { result, changed };
 }
 
-module.exports = { emptyState, apply, STATUSES, effectiveLimits, normOption, decisionsMarkdown };
+module.exports = { emptyState, apply, STATUSES, effectiveLimits, normOption, decisionsMarkdown, releaseMarkdown };

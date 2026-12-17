@@ -2,6 +2,45 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.21.0
+
+- **Assign cards yourself.** In a card's details, **Assigned to → Change** opens a picker with you,
+  the agents of the project (`.claude/agents/`), your own agents (`~/.claude/agents/`) and names
+  already used on the board. Pick one or more, or type any name. It saves right away.
+- **Agents keep your choice.** An agent can't change an assignment you set. When it asks for its
+  next card (`board_finish` with `next`), it takes the cards you gave it first, then unassigned
+  cards, and never cards you gave to someone else. Cards assigned to you are left alone: an agent
+  that tries to start one is told to leave it to you. **Clear** hands a card back to the agents.
+- Nothing starts an agent: the assignment is a label the agents respect.
+- Cards show up to three avatars, the first name and "+2", and a small lock when you set them.
+  The edit form no longer has the free text assignee field.
+- **Agents can close questions and test plans when you tell them to.** Say in the chat "run the
+  test plan yourself" (or "answer Q-7 with …"): the agent reads the numbered checks, runs them,
+  records which passed with a comment, and closes the test plan on the board. Open points become
+  findings on the card, as with your own results. The board shows "Tested by Bob" or "closed by
+  Bob" instead of your name, and **Change** lets you correct it. A result you already sent is kept
+  when an agent records the test again.
+- **File conflict warning.** When two agents change the same file within an hour, both cards get a
+  red *file conflict* chip, the inbox lists it under Cards, you get a notification, and the second
+  agent gets one line asking it to agree with the other before it goes on.
+- **Workflow templates.** **+** in To do has a template choice: *Feature* (spec → UX review →
+  build → review) and *Bug fix* (fix → review). Pick who does each step; the board creates a parent
+  card with assigned subtasks that wait for each other. Your own templates go in
+  `~/.claude/taskboard/templates.json`.
+- **Plan approval** (per project, off by default). An agent's new plan waits in To do with a *plan*
+  chip until you approve it in the inbox. Edit or delete cards first if you like; Reject discards
+  them and sends your comment to the agent.
+- **Gate before Review** (per project, on by default). An agent can move a card to Review only with
+  its checklist done, its last test run not failed and no open findings. Otherwise it gets one line
+  naming what is missing. You can still move cards by hand.
+- **Reports** (`R` or ⌘K): a **Timeline** with one lane per agent for the day (working, waiting for
+  you, blocked), **Insights** (cards sent back most, files with most findings, time in Review,
+  tokens per finished card, finished per day), and **Release**: group finished cards under a
+  version and get a changelog and test plan draft to copy, or write it to
+  `.taskboard/releases/<version>.md`. The board never writes your own CHANGELOG. Finished cards show
+  *committed* once a git commit touches their files. The project rules are switched there too.
+- Tool text grew by about 60 tokens (`board_answers` got `close`); the skill got a few short lines.
+
 ## 1.20.0
 
 - **Attach files to answers.** Drop screenshots or files on a question, paste a screenshot into the

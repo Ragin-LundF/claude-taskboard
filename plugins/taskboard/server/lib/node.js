@@ -167,7 +167,7 @@ class BoardNode {
     scanLocal();
     this.avatarTimer = setInterval(scanLocal, 15000);
     this.avatarTimer.unref();
-    this.gitTimer = setInterval(() => this.syncGit(), GIT_SYNC_MS);
+    this.gitTimer = setInterval(() => { this.syncGit(); try { this.checkCommitted(); } catch (e) { log('commit check failed', e.message); } }, GIT_SYNC_MS);
     this.gitTimer.unref();
     if (process.env.TASKBOARD_USAGE !== '0') {
       this.usage = new UsageTracker();
@@ -346,6 +346,8 @@ class BoardNode {
       notes: Object.values(this.state.notes || {}).filter((n) => !n.hidden).slice(-100),
       pauses: Object.values(this.state.pauses || {}),
       avatars: this.avatars ? this.avatars.view : { global: {}, byProject: {} },
+      releases: this.state.releases || [],
+      templates: this.templates(),
       limitsSources: {
         source: (this.state.limitsConfig && this.state.limitsConfig.source) || 'statusline',
         statusline: ((this.state.limitsBySource || {}).statusline || this.state.limits || {}).updatedAt || null,
@@ -388,6 +390,7 @@ class BoardNode {
     if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids(), livePids: this.livePids() };
     if (op === 'pauseState') args = { ...args, livePids: this.livePids() };
     if (op === 'writeDecisions') return this.writeDecisions(args);
+    if (op === 'writeRelease') return this.writeRelease(args);
     if (op === 'dropUpload') return this.dropUpload(args);
     // attachments: only files in the attachments folder of the answer's or note's own project
     if ((op === 'answer' || op === 'addNote') && args && args.attachments != null) {
@@ -448,6 +451,57 @@ class BoardNode {
       this.gitSyncedAt[t.id] = Date.now();
       const files = gitchanges.changedSince(t.project, t.gitBase);
       if (files && files.length) { try { this.applyLocal('gitSync', { id: t.id, files }); } catch (e) { log('git sync failed', e.message); } }
+    }
+  }
+
+  /** 1.21: workflow templates: built in, or ~/.claude/taskboard/templates.json ([{name, steps:[{title, agent}]}]). Read once. */
+  templates() {
+    if (this.tpl) return this.tpl;
+    let own = null;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(HOME, 'templates.json'), 'utf8'));
+      if (Array.isArray(j)) own = j.filter((x) => x && x.name && Array.isArray(x.steps)).slice(0, 20).map((x) => ({ name: String(x.name).slice(0, 60), steps: x.steps.slice(0, 12).map((st) => ({ title: String((st && st.title) || '').slice(0, 200), agent: st && st.agent ? String(st.agent).slice(0, 80) : '', description: st && st.description ? String(st.description).slice(0, 2000) : '' })).filter((st) => st.title) })).filter((x) => x.steps.length);
+    } catch { /* none or broken: the built-in ones */ }
+    this.tpl = own && own.length ? own : [
+      { name: 'Feature', steps: [{ title: 'Write the spec', agent: 'Anna' }, { title: 'UX review', agent: 'Kreta' }, { title: 'Build', agent: 'Bob' }, { title: 'Review', agent: 'Walter' }], builtIn: true },
+      { name: 'Bug fix', steps: [{ title: 'Fix', agent: 'Bob' }, { title: 'Review', agent: 'Walter' }], builtIn: true },
+    ];
+    return this.tpl;
+  }
+
+  /** 1.21: writes a release draft to <project>/.taskboard/releases/<version>.md, only on click and never over a foreign file. */
+  writeRelease(a) {
+    const r = (this.state.releases || []).find((x) => x.id === (a && a.id));
+    if (!r) throw new Error('Release not found');
+    const { markdown } = board.apply(this.state, 'releaseDraft', { id: r.id }).result;
+    let real; try { real = fs.realpathSync(r.project); } catch { throw new Error('The project folder was not found'); }
+    const tb = path.join(real, '.taskboard'); const dir = path.join(tb, 'releases');
+    for (const d of [tb, dir]) { try { const st = fs.lstatSync(d); if (st.isSymbolicLink() || !st.isDirectory()) throw new Error(`${path.basename(d)} in the project is not a plain folder`); } catch (e) { if (e.code !== 'ENOENT') throw e; fs.mkdirSync(d); } }
+    try { fs.writeFileSync(path.join(tb, '.gitignore'), '# written by the taskboard: attachments stay out of git\n*\n', { flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    const name = `${String(r.version).replace(/[^\w.-]+/g, '-').replace(/^[.-]+/, '') || 'release'}.md`;
+    const file = path.join(dir, name);
+    let st = null; try { st = fs.lstatSync(file); } catch { /* new file */ }
+    if (st && (st.isSymbolicLink() || !fs.readFileSync(file, 'utf8').startsWith('<!-- taskboard release -->'))) throw new Error(`${name} already exists and was not written by the taskboard. Copy the Markdown instead.`);
+    fs.writeFileSync(file, markdown + '\n');
+    return { file: file.replace(os.homedir(), '~') };
+  }
+
+  /** 1.21: finished cards whose files a later git commit touched get "committed". A few cards per tick. */
+  checkCommitted() {
+    if (this.role !== 'leader' || !this.state) return;
+    this.commitChecked = this.commitChecked || {};
+    const since = Date.now() - 30 * 86400000;
+    const cards = Object.values(this.state.tasks).filter((t) => t.status === 'done' && !t.committed && Array.isArray(t.files) && t.files.length && Date.parse(t.finishedAt || 0) > since)
+      .filter((t) => Date.now() - (this.commitChecked[t.id] || 0) > 120000).slice(0, 5);
+    for (const t of cards) {
+      this.commitChecked[t.id] = Date.now();
+      const first = Math.min(...t.files.map((f) => Date.parse(f.at) || Date.now()));
+      const files = t.files.filter((f) => !f.root).slice(-20).map((f) => f.path);
+      if (!files.length) continue;
+      try {
+        const out = require('child_process').execFileSync('git', ['-C', t.project, 'log', '-1', `--since=${Math.floor(first / 1000) - 60}`, '--format=%H %cI', '--', ...files], { encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+        if (out) { const [hash, at] = out.split(' '); this.applyLocal('markCommitted', { id: t.id, hash, at }); }
+      } catch { /* not a repository, or git is missing */ }
     }
   }
 

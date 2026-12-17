@@ -42,6 +42,34 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .avatar{width:100%;height:100%;border-radius:6px;display:grid;place-items:center;font:700 10px var(--fd);color:#0d1015;overflow:hidden;position:relative}
 .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .avatar.has-img{color:transparent}
+.avatar.me{background:var(--hi);color:var(--ink)}.avatar.me svg{width:72%;height:72%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.avs{display:inline-flex;flex:none}.avs .av+.av{margin-left:-7px}.avs .av{box-shadow:0 0 0 2px var(--bg);border-radius:6px}
+.lockg{font-size:11px;color:var(--fnt)}
+.add .addrow{display:flex;gap:6px}.add .addrow input{flex:1;min-width:0}
+.add select,.tplsteps select,.rp select,.rp input{height:36px;border-radius:var(--rs);border:1px solid var(--line2);background:var(--field);color:var(--ink);padding:0 8px;font-size:13px}
+.tplsteps{display:flex;flex-direction:column;gap:6px;margin-top:8px}.tplsteps label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut)}.tplsteps label span{flex:1;min-width:0}.tplsteps select{height:30px;max-width:55%}
+.tplgo{margin-top:8px;width:100%}
+.rp .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.rp .tile{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.rp .tile b{display:block;font-size:20px;font-family:var(--fd)}.rp .tile small{color:var(--fnt);font-size:12px}
+.rp .lst{display:flex;flex-direction:column;gap:4px;font-size:13px}.rp .lst div{display:flex;gap:8px;align-items:center}.rp .lst .n{margin-left:auto;color:var(--fnt);font-variant-numeric:tabular-nums}
+.tlx{position:relative;height:16px;margin-left:120px;font-size:10.5px;color:var(--fnt)}.tlx span{position:absolute;transform:translateX(-50%)}
+.tlane{display:flex;align-items:center;gap:8px;min-height:26px}.tlane .who{width:112px;flex:none;display:flex;gap:6px;align-items:center;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tlane .who .av{width:18px;height:18px;flex:none}
+.tlane .trk{position:relative;flex:1;height:16px;background:var(--raise);border-radius:4px;overflow:hidden}
+.tlane .trk i{position:absolute;top:2px;bottom:2px;border-radius:3px;min-width:2px}.tlane .trk i.w{background:var(--doing)}.tlane .trk i.q{background:var(--todo);top:5px;bottom:5px}.tlane .trk i.b{background:var(--block);opacity:.8}
+.tleg{display:flex;gap:14px;font-size:12px;color:var(--fnt)}.tleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.days14{display:flex;gap:3px;align-items:flex-end;height:60px}.days14 i{flex:1;background:var(--done);border-radius:2px 2px 0 0;min-height:2px;opacity:.8}
+.relrow{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0}.relrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rules{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}.rules label{display:flex;gap:6px;align-items:center}.rules input{accent-color:var(--act)}
+.asgd{flex-wrap:wrap}.asgd .who1{display:inline-flex;align-items:center;gap:5px;margin-right:6px}
+.asgnote{grid-column:1/-1;font-size:12px;color:var(--fnt);margin-top:-4px}
+.asg{margin-top:10px;padding:10px}.asg #asgQ{width:100%;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--field);padding:0 10px;outline:none;font-size:14px;color:var(--ink)}.asg #asgQ:focus{border-color:var(--line2)}
+.asg-row input{accent-color:var(--act);width:16px;height:16px;margin:0;flex:none}
+.asg .grp{font-size:11px;color:var(--fnt);text-transform:uppercase;letter-spacing:.04em;margin:10px 2px 4px}
+.asg .rows{max-height:260px;overflow:auto}
+.asg-row{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;cursor:pointer;font-size:13px}
+.asg-row:hover,.asg-row:focus-within{background:var(--raise)}.asg-row .av{width:20px;height:20px;flex:none}
+.asg-add{display:block;width:100%;text-align:left;margin-top:6px}
+.asg .acts{display:flex;gap:8px;margin-top:10px}.asg .acts .sp{flex:1}
 .seg{display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:var(--rs);padding:2px;gap:2px}
 .seg button{border:0;background:none;height:26px;padding:0 10px;border-radius:5px;color:var(--mut);font-size:13px;white-space:nowrap}
 .seg button.on{background:var(--hi);color:var(--ink)}
@@ -688,7 +716,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.20.0';
+  const UI_VERSION = '1.21.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -740,7 +768,19 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const k = String(name || '').toLowerCase().replace(/[\s_\-]+/g, '');
     return ((av.byProject || {})[project] || {})[k] || (av.global || {})[k] || null;
   }
+  // 1.21: who a card is assigned to. "user" stands for the person at the board.
+  const ME = 'user';
+  const shownName = (n) => (n === ME ? 'You' : n);
+  const userSet = (t) => t.assignedBy === 'user' && Array.isArray(t.assignees) && t.assignees.length > 0;
+  const namesOf = (t) => (userSet(t) ? t.assignees : t.assignee ? [t.assignee] : []);
+  /** The agent working on the card now (open work session), else the agent it is assigned to. */
+  function workerOf(t) { const w = (t.work || [])[(t.work || []).length - 1]; if (w && !w.to && w.name) return w.name; return t.assignee && t.assignee !== ME ? t.assignee : null; }
+  const nameK = (n) => String(n || '').toLowerCase().replace(/[\s_\-]+/g, '');
+  /** 1.21: file conflicts that still matter: both cards in progress. */
+  const conflictsOf = (t) => (t.status !== 'in_progress' ? [] : (t.conflicts || []).filter((c) => { const o = taskById(c.with); return o && o.status === 'in_progress'; }));
+  function avatarsStack(names, project, max = 3) { return `<span class="avs">${names.slice(0, max).map((n) => `<span class="av" title="${esc(shownName(n))}">${avatar(n, project)}</span>`).join('')}</span>`; }
   function avatar(name, project) {
+    if (name === ME) return '<span class="avatar me" title="You"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c.6-4 3.7-6.2 7.5-6.2s6.9 2.2 7.5 6.2"/></svg></span>';
     const url = avatarUrl(name, project);
     // the initials stay underneath: if the image fails to load it removes itself and they show again
     return url ? `<span class="avatar has-img" style="background:${colorFor(name)}">${esc(initials(name))}<img src="${esc(url)}" alt="" onerror="this.parentNode.classList.remove('has-img');this.remove()"></span>`
@@ -812,7 +852,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   const noteList = () => (state.notes || []).filter((n) => !n.hidden && inProject(n.project)).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const notesWaiting = () => noteList().filter((n) => n.status === 'open');
   const noteProject = () => (state.projects[S.project] ? S.project : state.projects[S.noteProject] ? S.noteProject : (Object.keys(state.projects)[0] || null));
-  function projectAgents(p) { const set = new Set(); for (const t of state.tasks) if (t.project === p && t.assignee && !t.archived) set.add(t.assignee); return [...set].sort(); }
+  function projectAgents(p) { const set = new Set(); for (const t of state.tasks) if (t.project === p && !t.archived) { for (const n of namesOf(t)) if (n !== ME) set.add(n); const w = workerOf(t); if (w) set.add(w); } return [...set].sort(); }
   function notesHtml() {
     const p = noteProject(); const multi = !state.projects[S.project]; const agents = p ? projectAgents(p) : [];
     const hasFiles = (qAtt.note || []).length > 0;
@@ -928,7 +968,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   const isToday = (iso) => iso && new Date(iso).toDateString() === new Date().toDateString();
   /** The day as plain Markdown, per project: finished, in progress, in review, blocked, open questions, reworks, tokens. 0 tokens. */
   function daySummary() {
-    const line = (t) => `- ${t.id} ${t.title}${t.assignee ? ` (${t.assignee})` : ''}`;
+    const line = (t) => `- ${t.id} ${t.title}${namesOf(t).length ? ` (${namesOf(t).map(shownName).join(', ')})` : ''}`;
     const out = [`# Day summary ${new Date().toLocaleDateString()}`, ''];
     const projects = Object.keys(state.projects).filter((p) => inProject(p));
     for (const p of projects) {
@@ -1067,8 +1107,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   const qById = (id) => (state.questions || []).find((x) => x.id === id);
   function visibleTasks() {
     const q = S.search.trim().toLowerCase();
-    return state.tasks.filter((t) => !t.archived && inProject(t.project) && (!S.agent || t.assignee === S.agent)
-      && (!q || [t.id, t.title, t.description, t.assignee, t.note].some((v) => v && String(v).toLowerCase().includes(q))));
+    return state.tasks.filter((t) => !t.archived && inProject(t.project) && (!S.agent || namesOf(t).includes(S.agent) || workerOf(t) === S.agent)
+      && (!q || [t.id, t.title, t.description, ...namesOf(t).map(shownName), t.note].some((v) => v && String(v).toLowerCase().includes(q))));
   }
   function sortFor(status, list) {
     if (status === 'done') return list.sort((a, b) => (b.finishedAt || '').localeCompare(a.finishedAt || ''));
@@ -1088,9 +1128,10 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const by = {};
     const add = (name) => (by[name] = by[name] || { name, cards: [], waiting: false, asking: 0, tokens: 0 });
     for (const t of state.tasks) {
-      if (t.archived || !inProject(t.project) || !t.assignee) continue;
-      if (t.status === 'in_progress' || t.status === 'blocked' || t.status === 'review') add(t.assignee).cards.push(t);
-      if (by[t.assignee]) by[t.assignee].tokens += t.usage ? t.usage.tokens || 0 : 0;
+      const wk = t.archived || !inProject(t.project) ? null : workerOf(t);
+      if (!wk) continue;
+      if (t.status === 'in_progress' || t.status === 'blocked' || t.status === 'review') add(wk).cards.push(t);
+      if (by[wk]) by[wk].tokens += t.usage ? t.usage.tokens || 0 : 0;
     }
     for (const w of state.waiters || []) if (inProject(w.project)) add(w.askedBy || 'An agent').waiting = true;
     for (const q of openQuestions()) if (q.askedBy) add(q.askedBy).asking++;
@@ -1304,7 +1345,9 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   /** At most two extra chips on the card face, by priority (Kreta's rule). */
   function cardChips(t) {
     const out = []; const bp = budgetPct(t);
-    if (t.status === 'in_progress' && t.assignee && isPaused(t.project, t.assignee)) out.push(`<span class="xchip pause" title="${esc(t.assignee)} is paused">paused</span>`);
+    const cf = conflictsOf(t); if (cf.length) out.push(`<span class="xchip red" title="${esc(cf.map((c) => `${c.path} also changed on ${c.with}${c.by ? ' by ' + c.by : ''}`).join('\n'))}">file conflict</span>`);
+    if (t.planned) out.push(`<span class="xchip violet" title="Part of a plan that waits for your approval (${esc(t.planned)})">plan</span>`);
+    if (t.status === 'in_progress' && workerOf(t) && isPaused(t.project, workerOf(t))) out.push(`<span class="xchip pause" title="${esc(workerOf(t))} is paused">paused</span>`);
     if (bp != null && bp >= 100) out.push(`<span class="xchip red" title="Token budget reached: ${bp} %">budget ${bp} %</span>`);
     const of = openFindings(t).length; if (of) out.push(`<span class="xchip amber" title="${of} review finding${of > 1 ? 's' : ''} open">${of} finding${of > 1 ? 's' : ''}</span>`);
     const od = openDepsOf(t); if (od.length) out.push(`<span class="xchip amber" data-dep="${esc(od[0])}" title="Waits for ${esc(od.join(', '))} (open)">waits for ${esc(od[0])}${od.length > 1 ? ` +${od.length - 1}` : ''}</span>`);
@@ -1317,8 +1360,9 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   function needsCards() {
     return state.tasks.filter((t) => !t.archived && inProject(t.project)).map((t) => {
       const bp = budgetPct(t);
+      const cf = conflictsOf(t); if (cf.length) return [t, 'conflict', `File conflict: ${cf[0].path} also changed on ${cf[0].with}${cf[0].by ? ' by ' + cf[0].by : ''}${cf.length > 1 ? ` (+${cf.length - 1})` : ''}`];
       if (t.status === 'blocked' && !openDepsOf(t).length) return [t, 'blocked', t.note || 'Blocked'];
-      if (t.status === 'in_progress' && t.agentAlive === false) return [t, 'stopped', `${t.assignee || 'The agent'} stopped`];
+      if (t.status === 'in_progress' && t.agentAlive === false) return [t, 'stopped', `${workerOf(t) || 'The agent'} stopped`];
       if (t.status === 'review' && colAge(t).over) return [t, 'review', `In Review for ${durShort(colAge(t).age)}`];
       if (bp != null && bp >= 100 && t.status !== 'done') return [t, 'budget', `Budget reached (${bp} %)`];
       return null;
@@ -1343,7 +1387,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const tk = tokTotal(t);
     const crit = checklist(t.description);
     const tst = testsOf(t);
-    const working = t.status === 'in_progress' && t.assignee && t.agentAlive !== false;
+    const working = t.status === 'in_progress' && workerOf(t) && t.agentAlive !== false;
+    const who = namesOf(t);
     const rw = t.reworks || [];
     const prog = kids.length ? [done, kids.length, 'subtasks finished'] : crit.total ? [crit.done, crit.total, 'checklist items done'] : null;
     return `<article class="card${working ? ' working' : ''}${S.sel === t.id && S.side === 'detail' ? ' sel' : ''}" draggable="true" data-id="${esc(t.id)}" tabindex="0" aria-label="${esc(t.id + ' ' + t.title)}">
@@ -1358,8 +1403,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       ${t.status === 'blocked' && t.note ? `<div class="why">${esc(t.note)}</div>` : t.note && (t.status === 'in_progress' || t.status === 'review') ? `<div class="note">${esc(t.note)}</div>` : ''}
       ${qs.length ? `<button class="qs" data-openq="${esc(t.id)}">${qs.length === 1 ? (qs[0].kind === 'TestPlan' ? 'Test plan waits for you' : '1 question waits for you') : qs.length + ' questions wait for you'}</button>` : ''}
       ${prog ? `<div class="prog" title="${prog[0]} of ${prog[1]} ${prog[2]}"><span class="bar"><i style="width:${Math.round(prog[0] / prog[1] * 100)}%"></i></span><span>${prog[0]}/${prog[1]}</span></div>` : ''}
-      <div class="ft">${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span><span class="nm">${esc(t.assignee)}</span>` : '<span>Unassigned</span>'}
-        <span class="rt">${tst ? `<span class="tchip" title="User tests, round ${tst.round}">tests ${tst.passed}/${tst.total}</span>` : ''}${t.status === 'in_progress' && t.assignee ? (t.agentAlive === false ? '<span class="live stop" title="The Claude session that worked on this card has ended. Start the card again or move it.">stopped</span>' : '<span class="live">working</span>') : t.status === 'review' ? '<span class="live rev" title="Implemented, waiting for or in review">in review</span>' : ''}
+      <div class="ft">${who.length ? `${who.length > 1 ? avatarsStack(who, t.project) : `<span class="av">${avatar(who[0], t.project)}</span>`}<span class="nm" title="${esc(who.map(shownName).join(', '))}${userSet(t) ? ' · set by you' : ''}">${esc(shownName(who[0]))}${who.length > 1 ? ` +${who.length - 1}` : ''}${userSet(t) ? ' <span class="lockg" aria-label="set by you">🔒</span>' : ''}</span>` : '<span>Unassigned</span>'}
+        <span class="rt">${tst ? `<span class="tchip" title="User tests, round ${tst.round}">tests ${tst.passed}/${tst.total}</span>` : ''}${t.status === 'in_progress' && workerOf(t) ? (t.agentAlive === false ? '<span class="live stop" title="The Claude session that worked on this card has ended. Start the card again or move it.">stopped</span>' : '<span class="live">working</span>') : t.status === 'review' ? '<span class="live rev" title="Implemented, waiting for or in review">in review</span>' : ''}
         ${tk ? `<span title="Tokens used on this card${t.usage && t.usage.subTokens ? ' (including subtasks)' : ''} · ≈ ${money(costTotal(t))} at API prices">${fmtTok(tk)} tok</span>` : ''}${t.tests ? `<span class="tmark ${t.tests.ok ? 'ok' : 'bad'}" title="Tests ${t.tests.ok ? 'passed' : 'failed'} at ${esc(time(Date.parse(t.tests.at)))}${t.tests.summary ? ': ' + esc(t.tests.summary) : ''} (${esc(t.tests.cmd)})">${t.tests.ok ? '✓' : '✗'}</span>` : ''}<span class="time${colAge(t).over ? ' over' : ''}" title="${esc(durShort(colAge(t).age))} in ${esc(STATUS[t.status].label)} (since ${esc(when(t.statusSince || t.updatedAt))})${colAge(t).over ? ' · longer than usual' : ''}">${esc(durShort(colAge(t).age))}</span></span></div>
     </article>`;
   }
@@ -1379,7 +1424,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     $('#board').innerHTML = BOARD_COLS.map((c, i) => {
       const list = lists[i];
       return `<section class="col glass${shrink(c, list) ? ' empty' : ''}${S.lane === c.status ? ' show' : ''}" data-status="${c.status}" aria-label="${c.label}"><div class="colh"><h2>${c.label}</h2><span class="n">${list.length}</span><span class="meter"><i style="width:${list.length / max * 100}%"></i></span>${c.status === 'todo' ? '<button class="addb" id="addBtn" title="Add a card (N)" aria-label="Add a card">+</button>' : ''}</div>
-        ${c.status === 'todo' && S.adding ? `<div class="add"><input id="addIn" placeholder="${S.project === '__all' ? 'Pick a project first (P)' : 'New card title, Enter to add'}" ${S.project === '__all' ? 'disabled' : ''}></div>` : ''}
+        ${c.status === 'todo' && S.adding ? addRowHtml() : ''}
         <div class="cards">${list.length ? list.map(cardHtml).join('') : `<div class="empty">${c.status === 'blocked' ? 'Nothing blocked' : c.status === 'review' ? 'Nothing waits for review' : c.status === 'in_progress' ? 'Nobody is working on a card' : 'No cards'}</div>`}</div></section>`;
     }).join('');
     $('#lanes').innerHTML = BOARD_COLS.map((c, i) => `<button data-lane="${c.status}" class="${S.lane === c.status ? 'on' : ''}"><i style="background:var(${c.c})"></i>${c.label} ${lists[i].length}</button>`).join('');
@@ -1396,7 +1441,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const day0 = new Date(); day0.setHours(0, 0, 0, 0); const D = 86400000; const t0 = day0.getTime();
     const at = (t) => Date.parse(t.finishedAt || t.updatedAt) || 0;
     $('#dockStat').textContent = `${list.filter((t) => at(t) >= t0).length} today · ${list.filter((t) => at(t) >= t0 - 6 * D).length} this week`;
-    const mini = (t, box) => `<div class="mini${checked.has(t.id) ? ' checked' : ''}" draggable="true" data-id="${esc(t.id)}" title="${esc(t.id + ' ' + t.title)}${t.assignee ? ' · by ' + esc(t.assignee) : ''} · ${esc(ago(t.finishedAt))}">${box ? `<input type="checkbox" data-check="${esc(t.id)}" ${checked.has(t.id) ? 'checked' : ''} title="Select for the archive">` : ''}${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span>` : ''}<span class="id">${esc(t.id)}</span><span class="t">${esc(t.title)}</span></div>`;
+    const mini = (t, box) => `<div class="mini${checked.has(t.id) ? ' checked' : ''}" draggable="true" data-id="${esc(t.id)}" title="${esc(t.id + ' ' + t.title)}${t.assignee ? ' · by ' + esc(shownName(workerOf(t) || t.assignee)) : ''} · ${esc(ago(t.finishedAt))}">${box ? `<input type="checkbox" data-check="${esc(t.id)}" ${checked.has(t.id) ? 'checked' : ''} title="Select for the archive">` : ''}${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span>` : ''}<span class="id">${esc(t.id)}</span><span class="t">${esc(t.title)}</span></div>`;
     $('#strip').innerHTML = list.length ? list.slice(0, 20).map((t) => mini(t, false)).join('') : '<span class="dk-empty">Drop a card here to finish it</span>';
     const groups = [['Today', (t) => at(t) >= t0], ['Yesterday', (t) => at(t) >= t0 - D && at(t) < t0], ['Earlier this week', (t) => at(t) >= t0 - 6 * D && at(t) < t0 - D], ['Older', (t) => at(t) < t0 - 6 * D]];
     $('#dockMore').innerHTML = list.length ? groups.map(([n, f]) => { const l = list.filter(f); return l.length ? `<div class="day"><h4>${n}<span>${l.length}</span></h4>${l.map((t) => mini(t, true)).join('')}</div>` : ''; }).join('') : '<div class="empty">Nothing finished yet. Drop a card on this bar to finish it.</div>';
@@ -1536,7 +1581,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
         <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>${attViewHtml(q.project, q.attachments)}
         <div class="row"><span class="sp"></span><button class="lnk" data-qreopen="${esc(q.id)}">Reopen</button><button class="lnk" data-qhide="${esc(q.id)}">Hide</button></div></div>`;
     }
-    return `<div class="q compact">${meta.replace('<span class="when"></span>', `<span class="when">answered ${esc(ago(q.answeredAt))}</span>`)}<h3>${esc(q.question)}</h3>
+    return `<div class="q compact">${meta.replace('<span class="when"></span>', `<span class="when">${q.answeredBy ? 'closed by ' + esc(q.answeredBy) : 'answered'} ${esc(ago(q.answeredAt))}</span>`)}<h3>${esc(q.question)}</h3>
       <div class="ans"><span class="badge ${esc(badgeCls)}">${esc(DECISION[d] || 'Answered')}</span>${shown ? `<span>${esc(shown)}</span>` : ''}</div>${attViewHtml(q.project, q.attachments)}
       <div class="state"><span class="spin"></span><div>Waiting for ${esc(q.askedBy || 'the agent')} to pick it up<small>A waiting agent gets it right away; otherwise it arrives with the agent's next step or your next message to it.</small></div></div>
       <div class="row"><button class="lnk" data-qreopen="${esc(q.id)}" title="Change the answer before the agent takes it">Change answer</button><span class="sp"></span>
@@ -1578,7 +1623,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     else body = (f !== 'questions' && f !== 'cards' && f !== 'later' && tests.length ? `<div class="qsec">Tests <span>${tests.length}</span></div><div class="tlist">${tests.map(testRow).join('')}</div>` : '')
       + (f !== 'tests' && f !== 'cards' && f !== 'later' && questions.length ? `<div class="qsec">Questions <span>${questions.length}</span></div><div class="qgrid">${questions.map((q) => qHtml(q, { waiting: waitingFor(q) })).join('')}</div>` : '')
       + (f === 'later' && later.length ? `<div class="qsec">For later <span>${later.length}</span></div><div class="qgrid">${later.map((q) => qHtml(q)).join('')}</div>` : '')
-      + ((f === 'all' || f === 'cards') && cards.length ? `<div class="qsec">Cards <span>${cards.length}</span></div><div class="tlist">${cards.map(([t, k, why]) => `<button class="trow ncard" data-sel="${esc(t.id)}" title="Open ${esc(t.id)}"><i style="background:var(${k === 'blocked' || k === 'stopped' ? '--block' : k === 'review' ? '--rev' : '--doing'})"></i><span class="chip">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="muted">${esc(why)}</span></button>`).join('')}</div>` : '');
+      + ((f === 'all' || f === 'cards') && cards.length ? `<div class="qsec">Cards <span>${cards.length}</span></div><div class="tlist">${cards.map(([t, k, why]) => `<button class="trow ncard" data-sel="${esc(t.id)}" title="Open ${esc(t.id)}"><i style="background:var(${k === 'blocked' || k === 'stopped' || k === 'conflict' ? '--block' : k === 'review' ? '--rev' : '--doing'})"></i><span class="chip">${esc(t.id)}</span><b>${esc(t.title)}</b><span class="muted">${esc(why)}</span></button>`).join('')}</div>` : '');
     const emptyTxt = f === 'later' ? 'Nothing parked. Use For later on a question to move it here.' : f === 'cards' ? 'No card needs you right now.' : f === 'tests' ? 'No tests wait for you.' : f === 'questions' ? 'No open questions.' : 'Nothing waits for you. New questions and test plans show up here; agents get your answers on their next step.';
     return `<div class="sh"><h2>Inbox</h2>${open.length + cards.length ? `<span class="cnt">${open.length + cards.length}</span>` : ''}
       <span class="seg" style="margin-left:6px">${[['all', 'All', open.length + cards.length], ['questions', 'Questions', questions.length], ['tests', 'Tests', tests.length], ['cards', 'Cards', cards.length], ['notes', 'Notes', notesWaiting().length], ['later', 'Later', later.length]].map(([k, l, n]) => `<button class="${f === k ? 'on' : ''}" data-ifilter="${k}">${l} <span style="opacity:.6">${n}</span></button>`).join('')}</span><span class="sp"></span>
@@ -1600,6 +1645,158 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   }
   const focusList = () => { if (S.ifilter === 'later') return laterQuestions(); const open = openQuestions(); const isTest = (q) => q.kind === 'TestPlan' && !pending[q.id]; return S.ifilter === 'tests' ? open.filter(isTest) : S.ifilter === 'questions' ? open.filter((q) => !isTest(q)) : open; };
 
+  // ---------------------------------------------------------------- 1.21: workflow templates
+  const tplList = () => state.templates || [];
+  /** Names an agent picker offers for a project: its agents, the user's agents, names on its cards. */
+  function agentNames(project) {
+    const ag = (state.avatars || {}).agents || {}; const seen = new Set(); const out = [];
+    const add = (n) => { const k = nameK(n); if (n && n !== ME && k && !seen.has(k)) { seen.add(k); out.push(n); } };
+    ((ag.byProject || {})[project] || []).forEach(add); (ag.global || []).forEach(add);
+    for (const x of state.tasks) if (x.project === project) { namesOf(x).forEach(add); (x.work || []).forEach((w) => add(w.name)); }
+    return out;
+  }
+  function tplAgents(tpl) {
+    const names = agentNames(S.project);
+    if (!S.tplAgents || S.tplAgents.tpl !== tpl.name) S.tplAgents = { tpl: tpl.name, list: tpl.steps.map((st) => names.find((n) => nameK(n) === nameK(st.agent)) || '') };
+    return S.tplAgents.list;
+  }
+  function addRowHtml() {
+    const dis = S.project === '__all';
+    const tpl = S.addTpl != null ? tplList()[S.addTpl] : null;
+    const names = dis ? [] : agentNames(S.project);
+    const ag = tpl ? tplAgents(tpl) : [];
+    const opts = (cur) => `<option value="">Nobody</option><option value="${ME}"${cur === ME ? ' selected' : ''}>You</option>${names.map((n) => `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}`;
+    return `<div class="add"><div class="addrow"><input id="addIn" placeholder="${dis ? 'Pick a project first (P)' : tpl ? `${tpl.name} title, Enter to create` : 'New card title, Enter to add'}" ${dis ? 'disabled' : ''}>
+      <select id="addTpl" title="Template" ${dis ? 'disabled' : ''}><option value="">Single card</option>${tplList().map((x, i) => `<option value="${i}"${S.addTpl === i ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      ${tpl ? `<div class="tplsteps">${tpl.steps.map((st, i) => `<label><span>${i + 1}. ${esc(st.title)}</span><select data-tplag="${i}" aria-label="Who does ${esc(st.title)}">${opts(ag[i])}</select></label>`).join('')}</div><button class="btn sm pri tplgo" id="tplGo">Create ${tpl.steps.length + 1} cards</button>` : ''}</div>`;
+  }
+  function createFromTemplate() {
+    const tpl = S.addTpl != null ? tplList()[S.addTpl] : null; const inp = $('#addIn');
+    const title = inp ? inp.value.trim() : '';
+    if (!tpl || S.project === '__all') return;
+    if (!title) { toast('Give the work a title first', 'err', 3000); if (inp) inp.focus(); return; }
+    const ag = tplAgents(tpl);
+    op('addTemplate', { project: S.project, title, steps: tpl.steps.map((st, i) => ({ title: st.title, description: st.description || '', agent: ag[i] || '' })) })
+      .then((r) => { toast(`${r.created[0].id} ${title}: ${r.created.length - 1} steps created`, 'ok', 3000); if (inp) inp.value = ''; }).catch(alertError);
+  }
+
+  // ---------------------------------------------------------------- 1.21: reports (timeline, insights, release)
+  const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function timelineHtml() {
+    const day = S.tlDay || dayKey(new Date());
+    const d0 = new Date(day + 'T00:00').getTime(); const d1 = d0 + 86400000; const nowMs = Date.now();
+    const lanes = {}; const lane = (n) => (lanes[n] = lanes[n] || { name: n, project: null, bars: [] });
+    const clip = (a, b) => [Math.max(a, d0), Math.min(b, d1)];
+    for (const t of state.tasks) {
+      if (!inProject(t.project)) continue;
+      for (const w of t.work || []) {
+        const a = Date.parse(w.from); const b = w.to ? Date.parse(w.to) : nowMs; const [x, y] = clip(a, b);
+        if (y > x) { const l = lane(w.name || 'Agent'); l.project = t.project; l.bars.push(['w', x, y, `${t.id} ${t.title} · working ${hm(b - a)}`]); }
+      }
+      if (t.status === 'blocked' && workerOf(t)) { const a = Date.parse(t.statusSince || t.updatedAt); const [x, y] = clip(a, nowMs); if (y > x) { const l = lane(workerOf(t)); l.project = t.project; l.bars.push(['b', x, y, `${t.id} blocked: ${t.note || ''}`]); } }
+    }
+    for (const q of state.questions || []) {
+      if (q.hidden || !inProject(q.project) || !q.askedBy) continue;
+      const a = Date.parse(q.createdAt); const b = q.answeredAt ? Date.parse(q.answeredAt) : (q.status === 'open' && !q.later ? nowMs : a); const [x, y] = clip(a, b);
+      if (y > x) lane(q.askedBy).bars.push(['q', x, y, `${q.id} waiting for you ${hm(b - a)}: ${q.question}`]);
+    }
+    const list = Object.values(lanes).sort((x, y) => x.name.localeCompare(y.name));
+    const pct = (v) => ((v - d0) / 864000).toFixed(3);
+    const label = new Date(d0).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+    return `<div style="display:flex;align-items:center;gap:8px"><button class="btn sm" data-tlday="-1" aria-label="Day before">‹</button><b style="font-size:14px">${esc(label)}</b><button class="btn sm" data-tlday="1" aria-label="Day after" ${day === dayKey(new Date()) ? 'disabled' : ''}>›</button>${day !== dayKey(new Date()) ? '<button class="lnk" data-tlday="0">Today</button>' : ''}<span class="sp" style="flex:1"></span><span class="tleg"><span><i style="background:var(--doing)"></i>working</span><span><i style="background:var(--todo)"></i>waiting for you</span><span><i style="background:var(--block)"></i>blocked</span></span></div>
+      ${list.length ? `<div class="tlx">${[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => `<span style="left:${h / 24 * 100}%">${h}</span>`).join('')}</div>
+      ${list.map((l) => `<div class="tlane"><span class="who" title="${esc(shownName(l.name))}"><span class="av">${avatar(l.name, l.project)}</span>${esc(shownName(l.name))}</span><span class="trk">${l.bars.map(([k, x, y, tip]) => `<i class="${k}" style="left:${pct(x)}%;width:${((y - x) / 864000).toFixed(3)}%" title="${esc(time(x))}–${esc(time(y))} ${esc(tip)}"></i>`).join('')}</span></div>`).join('')}`
+      : '<div class="empty">No agent worked, waited or was blocked on this day.</div>'}`;
+  }
+  function insightsHtml() {
+    const ts = state.tasks.filter((t) => inProject(t.project));
+    const parents = new Set(ts.map((t) => t.parentId).filter(Boolean));
+    const rew = ts.filter((t) => (t.reworks || []).length).sort((a, b) => b.reworks.length - a.reworks.length).slice(0, 6);
+    const byFile = {}; for (const t of ts) for (const f of t.findings || []) if (f.file) byFile[f.file] = (byFile[f.file] || 0) + 1;
+    const files = Object.entries(byFile).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const spans = [];
+    for (const t of ts) for (const r of t.reviews || []) {
+      const a = Date.parse(r.at); const back = (t.reworks || []).filter((x) => x.from === 'review' && Date.parse(x.at) > a).map((x) => Date.parse(x.at));
+      const fin = t.finishedAt && Date.parse(t.finishedAt) > a ? [Date.parse(t.finishedAt)] : [];
+      const end = Math.min(...back, ...fin); if (Number.isFinite(end)) spans.push(end - a);
+    }
+    const avgRev = spans.length ? spans.reduce((x, y) => x + y, 0) / spans.length : null;
+    const done = ts.filter((t) => t.status === 'done' && !parents.has(t.id));
+    const tokDone = done.map((t) => tokTotal(t)).filter((x) => x > 0);
+    const avgTok = tokDone.length ? tokDone.reduce((x, y) => x + y, 0) / tokDone.length : null;
+    const days = []; for (let i = 13; i >= 0; i--) { const d = new Date(Date.now() - i * 86400000); const k = dayKey(d); days.push([k, done.filter((t) => t.finishedAt && dayKey(new Date(t.finishedAt)) === k).length]); }
+    const mx = Math.max(1, ...days.map((x) => x[1]));
+    const findings = ts.reduce((a, t) => a + (t.findings || []).length, 0);
+    return `<div class="tiles"><div class="tile"><b>${done.length}</b><small>cards finished</small></div><div class="tile"><b>${ts.filter((t) => (t.reworks || []).length).length}</b><small>cards reopened at least once</small></div>
+      <div class="tile"><b>${avgRev != null ? durShort(avgRev) : '–'}</b><small>average time in Review${spans.length ? ` (${spans.length} round${spans.length > 1 ? 's' : ''})` : ''}</small></div><div class="tile"><b>${avgTok != null ? fmtTok(avgTok) : '–'}</b><small>tokens per finished card</small></div><div class="tile"><b>${findings}</b><small>review findings</small></div></div>
+      <div class="sec"><h4>Finished per day, last 14 days</h4><div class="days14">${days.map(([k, n]) => `<i style="height:${n / mx * 100}%" title="${esc(k)}: ${n}"></i>`).join('')}</div></div>
+      <div class="sec"><h4>Sent back most often</h4><div class="lst">${rew.length ? rew.map((t) => `<div><button class="chip" data-sel="${esc(t.id)}">${esc(t.id)}</button><span>${esc(t.title)}</span><span class="n">↺ ${t.reworks.length}</span></div>`).join('') : '<span class="muted">No card was sent back.</span>'}</div></div>
+      <div class="sec"><h4>Files with the most review findings</h4><div class="lst">${files.length ? files.map(([f, n]) => `<div><code>${esc(f)}</code><span class="n">${n}</span></div>`).join('') : '<span class="muted">No findings with a file yet.</span>'}</div></div>`;
+  }
+  const relCache = {};
+  function releaseHtml() {
+    if (!state.projects[S.project]) return '<div class="empty">Pick a project (P) to group its finished cards into a release.</div>';
+    S.relSel = S.relSel || new Set();
+    const cards = state.tasks.filter((t) => t.project === S.project && t.status === 'done' && !t.release).sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt))).slice(0, 100);
+    const rels = (state.releases || []).filter((r) => r.project === S.project).slice().reverse();
+    return `<div class="sec"><h4>Finished, not in a release<span class="chip">${cards.length}</span><span class="sp"></span>${cards.length ? `<button class="lnk" data-relall>${cards.every((t) => S.relSel.has(t.id)) ? 'None' : 'All'}</button>` : ''}</h4>
+      ${cards.length ? cards.map((t) => `<label class="relrow"><input type="checkbox" data-relsel="${esc(t.id)}" ${S.relSel.has(t.id) ? 'checked' : ''}><span class="chip">${esc(t.id)}</span><span class="t">${esc(t.title)}</span>${t.committed ? `<span class="xchip" title="${esc(t.committed.hash)}">committed</span>` : ''}<small class="muted">${esc(ago(t.finishedAt))}</small></label>`).join('') : '<div class="muted">Every finished card is in a release.</div>'}
+      ${cards.length ? `<div style="display:flex;gap:8px;margin-top:8px"><input id="relVer" placeholder="Version, e.g. 1.4.0" maxlength="40" value="${esc(S.relVer || '')}"><button class="btn sm pri" data-relmake>Create release${S.relSel.size ? ` (${S.relSel.size})` : ''}</button></div>` : ''}</div>
+      ${rels.map((r) => { const dr = relCache[r.id]; return `<div class="box sec"><h4>${esc(r.version)}<span class="chip">${r.cards.length} card${r.cards.length === 1 ? '' : 's'}</span><span class="muted" style="font-weight:400;font-size:12px">${esc(when(r.at))}</span><span class="sp"></span><button class="lnk" data-relshow="${esc(r.id)}">${S.relOpen === r.id ? 'Hide' : 'Show draft'}</button><button class="lnk" data-relcopy="${esc(r.id)}">Copy</button><button class="lnk" data-relwrite="${esc(r.id)}" title="Writes .taskboard/releases/${esc(r.version)}.md in the project">Write draft</button><button class="lnk" data-reldel="${esc(r.id)}">${S.relDel === r.id ? 'Click again to remove' : 'Remove'}</button></h4>
+        ${S.relOpen === r.id ? (dr ? `<div class="md">${md(dr.replace(/^<!--.*-->\n/, ''))}</div>` : '<div class="muted">Loading…</div>') : `<div class="muted" style="font-size:12.5px">${r.cards.map((id) => { const t = taskById(id); return esc(t ? `${id} ${t.title}` : id); }).join(' · ')}</div>`}</div>`; }).join('')}`;
+  }
+  function rulesHtml() {
+    const pv = state.projects[S.project]; if (!pv) return '';
+    return `<div class="box rules"><b style="font-size:13px">Rules for ${esc(pv.name)}</b><label><input type="checkbox" data-popt="approvePlans" ${pv.approvePlans ? 'checked' : ''}>Approve plans first</label><label><input type="checkbox" data-popt="reviewGate" ${pv.reviewGate === false ? '' : 'checked'}>Gate before Review</label><span class="muted" style="flex-basis:100%;font-size:12px">Approve plans: an agent's new plan waits in To do until you approve it in the inbox. Gate: agents can move a card to Review only with its checklist done, tests not failing and no open findings.</span></div>`;
+  }
+  function reportsHtml() {
+    if (!['tl', 'ins', 'rel'].includes(S.rtab)) S.rtab = 'tl';
+    const body = S.rtab === 'tl' ? timelineHtml() : S.rtab === 'ins' ? insightsHtml() : releaseHtml();
+    return `<div class="sh"><h2>Reports</h2><span class="seg" style="margin-left:6px">${[['tl', 'Timeline'], ['ins', 'Insights'], ['rel', 'Release']].map(([k, l]) => `<button class="${S.rtab === k ? 'on' : ''}" data-rtab="${k}">${l}</button>`).join('')}</span>${S.project === '__all' ? '<span class="chip">all projects</span>' : `<span class="chip"><i style="background:${colorFor(S.project)}"></i>${esc((state.projects[S.project] || {}).name || '')}</span>`}<span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
+      <div class="sb rp">${rulesHtml()}${body}</div>`;
+  }
+  async function releaseDraft(id) { if (!relCache[id]) { const r = await op('releaseDraft', { id }); relCache[id] = r.markdown; } return relCache[id]; }
+
+  // ---------------------------------------------------------------- 1.21: assign a card
+  /** Names the picker offers: the user, this project's agents, the user's agents, names used on the project's cards. */
+  function assignGroups(t) {
+    const ag = (state.avatars || {}).agents || {};
+    const seen = new Set([ME]); const uniq = (list) => list.filter((n) => { const k = nameK(n); if (!k || seen.has(k) || n === ME) return false; seen.add(k); return true; });
+    const proj = uniq([...((ag.byProject || {})[t.project] || [])]);
+    const mine = uniq([...(ag.global || [])]);
+    const used = new Set();
+    for (const x of state.tasks) if (x.project === t.project) { for (const n of namesOf(x)) used.add(n); for (const w of x.work || []) if (w.name) used.add(w.name); }
+    const board = uniq([...used].sort((a, b) => a.localeCompare(b)));
+    return [['', [ME]], ['This project', proj], ['Your agents', mine], ['Used on this board', board]];
+  }
+  function assignPickerHtml(t) {
+    const cur = S.assignNames || namesOf(t); const on = new Set(cur.map(nameK));
+    const q = (S.assignQ || '').trim(); const ql = q.toLowerCase();
+    const hit = (n) => !ql || (n === ME ? ['you', 'me', 'user', 'myself'].some((w) => w.startsWith(ql)) : n.toLowerCase().includes(ql));
+    const groups = assignGroups(t).map(([g, list]) => [g, list.filter(hit)]).filter(([, list]) => list.length);
+    const all = assignGroups(t).flatMap(([, l]) => l);
+    const exact = q && (['you', 'me', 'user', 'myself'].includes(ql) || all.some((n) => nameK(n) === nameK(q)));
+    const row = (n) => `<label class="asg-row"><input type="checkbox" data-asg="${esc(n)}" ${on.has(nameK(n)) ? 'checked' : ''}><span class="av">${avatar(n, t.project)}</span><span>${esc(shownName(n))}</span></label>`;
+    return `<div class="box asg" role="group" aria-label="Assign ${esc(t.id)}">
+      <input id="asgQ" value="${esc(S.assignQ || '')}" maxlength="80" placeholder="Find or type a name" autocomplete="off" data-asgtask="${esc(t.id)}">
+      <div class="rows">${groups.map(([g, list]) => `${g ? `<div class="grp">${esc(g)}</div>` : ''}${list.map(row).join('')}`).join('')}${!groups.length && !q ? '<div class="muted">No agents found.</div>' : ''}</div>
+      ${q && !exact ? `<button class="btn sm asg-add" data-asgadd="${esc(q)}">Add “${esc(q)}”</button>` : ''}
+      <div class="acts">${cur.length && (userSet(t) || S.assignNames) ? '<button class="btn sm" data-asgclear title="Hand the card back to the agents">Clear</button>' : ''}<span class="sp"></span><button class="btn sm pri" data-asgdone>Done</button></div>
+    </div>`;
+  }
+  /** Saves the user's list right away (an empty list hands the card back to the agents). */
+  function saveAssign(id, names) {
+    const t = taskById(id); if (!t) return;
+    S.assignNames = names.slice();
+    op('assign', { id, assignees: names }).then(() => toast(names.length ? `${id} assigned to ${names.map(shownName).join(', ')}` : `${id} is open for the agents again`, 'ok', 2500)).catch((e) => { S.assignNames = null; alertError(e); renderSide(); });
+  }
+  function toggleAssign(id, name, onOff) {
+    const t = taskById(id); if (!t) return;
+    const cur = (S.assignNames || namesOf(t)).filter((n) => nameK(n) !== nameK(name));
+    saveAssign(id, onOff ? [...cur, name] : cur);
+  }
+  function closeAssign() { S.assignOpen = null; S.assignQ = ''; S.assignNames = null; renderSide(); }
+
   // ---------------------------------------------------------------- card details
   function detailHtml() {
     const t = taskById(S.sel);
@@ -1613,21 +1810,19 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const proj = (state.projects[t.project] || {}).name || t.project;
     const parent = t.parentId && taskById(t.parentId);
     const tst = testsOf(t);
-    const agentState = t.status === 'in_progress' ? (t.agentAlive === false ? ['stopped', 'stop'] : t.assignee ? ['working', ''] : ['in progress', '']) : t.status === 'review' ? ['in review', 'rev'] : null;
+    const mto = workerOf(t) || namesOf(t).find((n) => n !== ME) || null; // who "Message to" reaches
+    const agentState = t.status === 'in_progress' ? (t.agentAlive === false ? ['stopped', 'stop'] : workerOf(t) ? ['working', ''] : ['in progress', '']) : t.status === 'review' ? ['in review', 'rev'] : null;
     if (!['ov', 'tests', 'act'].includes(S.dtab)) S.dtab = 'ov';
     const head = `<div class="dhd"><div class="row"><span class="chip">${esc(t.id)}</span><span class="chip" title="${esc(t.project)}"><i style="background:${colorFor(t.project)}"></i>${esc(proj)}</span>${parent ? `<button class="chip" data-sel="${esc(parent.id)}">↳ part of ${esc(parent.id)} ${esc(parent.title)}</button>` : ''}${t.archived ? '<span class="chip">archived</span>' : ''}${t.source === 'mirror' ? '<span class="chip" title="Mirrored from the agent\'s task list">auto</span>' : ''}${agentState ? `<span class="live ${agentState[1]}">${agentState[0]}</span>` : ''}<span class="sp"></span>
-        ${t.assignee && !S.editing ? `<button class="btn sm" data-msgopen title="Send ${esc(t.assignee)} a short message; it arrives with the next step">Message to ${esc(t.assignee)}</button>` : ''}<button class="btn sm" data-editd>${S.editing ? 'Cancel' : 'Edit'}</button><button class="x" data-close aria-label="Close">✕</button></div>
+        ${mto && !S.editing ? `<button class="btn sm" data-msgopen title="Send ${esc(mto)} a short message; it arrives with the next step">Message to ${esc(mto)}</button>` : ''}<button class="btn sm" data-editd>${S.editing ? 'Cancel' : 'Edit'}</button><button class="x" data-close aria-label="Close">✕</button></div>
       <h2 class="dtitle">${esc(t.title)}</h2>
-      ${S.msgOpen && t.assignee && !S.editing ? `<div class="msgrow"><input id="msgIn" maxlength="500" placeholder="Message to ${esc(t.assignee)}, arrives with the next step" data-msgto="${esc(t.assignee)}" data-msgtask="${esc(t.id)}" data-msgproj="${esc(t.project)}"><button class="btn sm pri" data-msgsend>Send</button></div>` : ''}
+      ${S.msgOpen && mto && !S.editing ? `<div class="msgrow"><input id="msgIn" maxlength="500" placeholder="Message to ${esc(mto)}, arrives with the next step" data-msgto="${esc(mto)}" data-msgtask="${esc(t.id)}" data-msgproj="${esc(t.project)}"><button class="btn sm pri" data-msgsend>Send</button></div>` : ''}
       ${S.editing ? '' : `<div class="stp" role="group" aria-label="Move to">${COLUMNS.map((c) => `<button style="--pc:var(${c.c})" class="${t.status === c.status ? 'on' : ''}" data-setst="${c.status}" ${t.status === c.status ? 'aria-pressed="true"' : ''}>${c.label}</button>`).join('')}</div>
       <div class="dtabs" role="tablist">${[['ov', 'Overview'], ['tests', `User tests${tst ? ` <span class="tchip">${tst.passed}/${tst.total}</span>` : ''}`], ['act', 'Activity']].map(([k, l]) => `<button role="tab" class="${S.dtab === k ? 'on' : ''}" data-dtab="${k}">${l}</button>`).join('')}</div>`}</div>`;
     if (S.editing) {
-      const names = [...new Set(state.tasks.map((x) => x.assignee).filter(Boolean))].sort();
       return head + `<div class="sb det ed">
         <label>Title<input id="dT" value="${esc(t.title)}" maxlength="300"></label>
-        <div class="two"><label>Status<select id="dS">${COLUMNS.map((c) => `<option value="${c.status}"${t.status === c.status ? ' selected' : ''}>${c.label}</option>`).join('')}</select></label>
-          <label>Assignee<input id="dW" value="${esc(t.assignee || '')}" list="dList" maxlength="80" placeholder="Unassigned"></label></div>
-        <datalist id="dList">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+        <label>Status<select id="dS">${COLUMNS.map((c) => `<option value="${c.status}"${t.status === c.status ? ' selected' : ''}>${c.label}</option>`).join('')}</select></label>
         <div class="two"><label>Spec link<input id="dSp" value="${esc(t.spec || '')}" maxlength="300" placeholder="docs/spec.md#section"></label>
           <label>Waits for<input id="dDep" value="${esc((t.dependsOn || []).join(', '))}" maxlength="200" placeholder="T-3, T-5"></label></div>
         <label>Token budget (thousand tokens)<input id="dB" type="number" min="0" step="10" value="${t.budget ? Math.round(t.budget / 1000) : ''}" placeholder="no budget"></label>
@@ -1642,22 +1837,22 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       const tl = [];
       tl.push([t.createdAt, `Created${t.source === 'mirror' ? ' from the agent\'s task list' : t.source === 'ui' ? ' on the board' : ''}${parent ? ' as part of ' + parent.id : ''}`, '']);
       for (const w of t.work || []) { tl.push([w.from, `${w.name || 'An agent'} started working`, 'var(--doing)']); if (w.to) tl.push([w.to, `${w.name || 'The agent'} stopped working${w.tokens ? ` (${fmtTok(w.tokens)} tokens)` : ''}`, 'var(--fnt)']); }
-      for (const q of decisions) if (q.answeredAt) tl.push([q.answeredAt, `You answered ${q.id}`, 'var(--done)']);
+      for (const q of decisions) if (q.answeredAt) tl.push([q.answeredAt, `${q.answeredBy ? q.answeredBy + ' closed' : 'You answered'} ${q.id}`, 'var(--done)']);
       for (const r of t.reworks || []) tl.push([r.at, `Reopened after ${r.from === 'review' ? 'review' : 'being finished'}${r.by ? ' by ' + r.by : ''}${r.reason ? ': ' + r.reason : ''}`, 'var(--rev)']);
       for (const q of qOpen) tl.push([q.createdAt, `${q.askedBy || 'The agent'} asked ${q.id}`, 'var(--rec)']);
       plans.forEach((q, i) => {
         const round = plans.length > 1 ? ` (round ${i + 1})` : '';
         tl.push([q.createdAt, `${q.askedBy || 'The agent'} asked you to test${round}`, 'var(--rec)']);
-        if (q.status !== 'open' && q.answeredAt) { const c = q.answerContext || {}; tl.push([q.answeredAt, q.dismissed ? `You skipped the test${round}` : `You sent test results${round}: ${(c.passed || []).length} of ${c.total || '?'} passed`, (c.open || []).length || q.dismissed ? 'var(--doing)' : 'var(--done)']); }
+        if (q.status !== 'open' && q.answeredAt) { const c = q.answerContext || {}; tl.push([q.answeredAt, q.dismissed ? `You skipped the test${round}` : `${q.answeredBy ? q.answeredBy + ' ran the test and sent results' : 'You sent test results'}${round}: ${(c.passed || []).length} of ${c.total || '?'} passed`, (c.open || []).length || q.dismissed ? 'var(--doing)' : 'var(--done)']); }
       });
-      if (t.status === 'done' && t.finishedAt) tl.push([t.finishedAt, `Finished${t.assignee ? ' by ' + t.assignee : ''}`, 'var(--done)']);
+      if (t.status === 'done' && t.finishedAt) tl.push([t.finishedAt, `Finished${workerOf(t) ? ' by ' + workerOf(t) : ''}`, 'var(--done)']);
       if (t.status === 'in_progress' && t.agentAlive === false) tl.push([t.updatedAt, 'The agent\'s session ended while the card was in progress', 'var(--block)']);
       tl.sort((a, b) => String(b[0] || '').localeCompare(String(a[0] || '')));
       return head + `<div class="sb det">${(t.work || []).length ? `<div class="sec"><h4>Work sessions</h4>${t.work.map((w) => `<div class="wp"><span class="av">${avatar(w.name || '?', t.project)}</span><span>${esc(w.name || 'An agent')} · ${esc(when(w.from))} – ${w.to ? esc(when(w.to)) : 'now'}</span><span>${w.tokens ? fmtTok(w.tokens) + ' tok' : ''}</span></div>`).join('')}</div>` : ''}
         <div class="sec"><h4>Activity<span class="sp"></span><button class="lnk" data-decopen="${esc(t.project)}">All decisions of the project</button></h4><div class="tl">${tl.map(([at, text, c]) => `<div style="--tc:${c || 'var(--fnt)'}"><small>${esc(when(at))}</small>${esc(text)}</div>`).join('')}</div></div></div>`;
     }
     const lastRw = (t.reworks || []).length && t.status !== 'done' ? t.reworks[t.reworks.length - 1] : null;
-    const noteTitle = t.status === 'blocked' ? 'Blocked because' : t.status === 'done' ? 'Result' : lastRw && lastRw.reason === t.note ? `Rework: what ${lastRw.from === 'review' ? 'the review found' : 'needs fixing'}` : `Latest note${t.assignee ? ' from ' + t.assignee : ''}`;
+    const noteTitle = t.status === 'blocked' ? 'Blocked because' : t.status === 'done' ? 'Result' : lastRw && lastRw.reason === t.note ? `Rework: what ${lastRw.from === 'review' ? 'the review found' : 'needs fixing'}` : `Latest note${workerOf(t) ? ' from ' + workerOf(t) : ''}`;
     const worked = (t.work || []).reduce((a, w) => a + ((w.to ? Date.parse(w.to) : Date.now()) - Date.parse(w.from) || 0), 0);
     const lastWork = (t.work || []).slice(-3).reverse();
     if (S.diff && S.diff.task === t.id) return head + `<div class="sb det">${diffHtml(t)}</div>`;
@@ -1679,20 +1874,26 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       ${fnd.length ? `<div class="sec"><h4>Review findings<span class="chip">${openFindings(t).length} open</span><span class="sp"></span><span class="muted" style="font-size:12px;font-weight:400">${crit.total ? `checklist ${crit.done}/${crit.total} · ` : ''}findings ${openFindings(t).length} open</span></h4><div class="fnds">${[...fnd].reverse().map((f) => `<label class="fnd${f.fixed ? ' fixed' : ''}"><input type="checkbox" data-fnd="${esc(f.id)}" data-task="${esc(t.id)}" ${f.fixed ? 'checked' : ''} title="${f.fixed ? 'Mark as open again' : 'Mark as fixed'}"><span class="sev ${esc(f.severity)}">${esc(f.severity)}</span><span class="ft"><b>${esc(f.id)}</b> ${esc(f.text)}${f.file ? ` <code>${esc(f.file)}${f.line ? ':' + esc(f.line) : ''}</code>` : ''}<small>${esc(f.by || 'review')} · round ${esc(f.round || 1)}${f.fixed ? ` · fixed${f.fixedBy ? ' by ' + esc(f.fixedBy) : ''}` : ''}</small></span></label>`).join('')}</div></div>` : ''}
       ${t.spec ? `<div class="sec"><h4>Specification<span class="chip" title="${esc(t.spec)}">${esc(t.spec)}</span>${specLong ? `<span class="sp"></span><button class="lnk" data-specopen>${S.specOpen ? 'Show less' : 'Show all'}</button>` : ''}</h4>${!spec ? '<div class="muted">Loading…</div>' : spec.error ? `<div class="muted">${esc(spec.error)}</div>` : `<div class="md spec${specLong && !S.specOpen ? ' clamp' : ''}">${md(spec.text)}</div>`}</div>` : ''}
       <div class="sec"><h4>Description${crit.total ? `<span class="chip">${crit.done} of ${crit.total} done</span>` : ''}</h4>${t.description ? `<div class="md">${descHtml}</div>` : '<div class="muted">No description yet. Agents add one when they plan the card; you can write one with Edit.</div>'}</div>
-      ${kids.length ? `<div class="sec"><h4>Subtasks<span class="chip">${kids.filter((k) => k.status === 'done').length} of ${kids.length} done</span></h4><div class="subt">${sortFor('todo', [...kids]).map((k) => `<button data-sel="${esc(k.id)}"><i style="background:var(${STATUS[k.status].c})"></i>${esc(k.id)} ${esc(k.title)}<small>${k.assignee ? esc(k.assignee) : ''}${tokTotal(k) ? ' · ' + fmtTok(tokTotal(k)) + ' tok' : ''}</small></button>`).join('')}</div></div>` : ''}
+      ${kids.length ? `<div class="sec"><h4>Subtasks<span class="chip">${kids.filter((k) => k.status === 'done').length} of ${kids.length} done</span></h4><div class="subt">${sortFor('todo', [...kids]).map((k) => `<button data-sel="${esc(k.id)}"><i style="background:var(${STATUS[k.status].c})"></i>${esc(k.id)} ${esc(k.title)}<small>${namesOf(k).length ? esc(namesOf(k).map(shownName).join(', ')) : ''}${tokTotal(k) ? ' · ' + fmtTok(tokTotal(k)) + ' tok' : ''}</small></button>`).join('')}</div></div>` : ''}
       ${qOpen.length ? `<div class="sec"><h4>Open questions</h4>${qOpen.map((q) => qHtml(q, { inDetail: true, waiting: waitingFor(q) })).join('')}</div>` : ''}
-      ${decisions.length ? `<div class="sec"><h4>Decisions</h4>${decisions.map((q) => { const d = q.decision || (q.dismissed ? 'dismissed' : 'answer'); const shown = d === 'submit' ? q.answer : d === 'option' ? q.chosenOption : d === 'accept' ? 'Accepted' + (q.recommendation ? ': ' + q.recommendation : '') : d === 'reject' ? 'Rejected' : d === 'dismissed' ? 'Dismissed' : q.comment || q.answer; return `<div class="dec"><small>${esc(q.id)} · ${esc(q.askedBy || 'agent')} asked · answered ${esc(when(q.answeredAt))}${q.delivered ? ' · received' : ' · not picked up yet'}${sc.includes(q) ? ' · <span class="xchip violet">changed during work</span>' : ''}</small><b>${esc(q.question)}</b><span><span class="badge ${esc(d)}">${esc(DECISION[d] || 'Answered')}</span> ${esc(shown || '')}${q.comment && d !== 'answer' ? ' — ' + esc(q.comment) : ''}</span></div>`; }).join('')}</div>` : ''}
+      ${decisions.length ? `<div class="sec"><h4>Decisions</h4>${decisions.map((q) => { const d = q.decision || (q.dismissed ? 'dismissed' : 'answer'); const shown = d === 'submit' ? q.answer : d === 'option' ? q.chosenOption : d === 'accept' ? 'Accepted' + (q.recommendation ? ': ' + q.recommendation : '') : d === 'reject' ? 'Rejected' : d === 'dismissed' ? 'Dismissed' : q.comment || q.answer; return `<div class="dec"><small>${esc(q.id)} · ${esc(q.askedBy || 'agent')} asked · ${q.answeredBy ? `closed by ${esc(q.answeredBy)}` : 'answered'} ${esc(when(q.answeredAt))}${q.answeredBy ? '' : q.delivered ? ' · received' : ' · not picked up yet'}${sc.includes(q) ? ' · <span class="xchip violet">changed during work</span>' : ''}</small><b>${esc(q.question)}</b><span><span class="badge ${esc(d)}">${esc(DECISION[d] || 'Answered')}</span> ${esc(shown || '')}${q.comment && d !== 'answer' ? ' — ' + esc(q.comment) : ''}</span></div>`; }).join('')}</div>` : ''}
     </div><div>
       <div class="box"><dl class="dl">
         <dt>Status</dt><dd><span class="pill" style="--pc:var(${col.c})">${col.label}</span><span class="muted" style="font-size:12px">${esc(durShort(colAge(t).age))}</span></dd>
-        <dt>Assignee</dt><dd>${t.assignee ? `<span class="av">${avatar(t.assignee, t.project)}</span>${esc(t.assignee)}${isPaused(t.project, t.assignee) ? ' <span class="xchip pause">paused</span>' : ''}` : 'Unassigned'}</dd>
+        <dt>Assigned to</dt><dd class="asgd">${namesOf(t).length ? namesOf(t).map((n) => `<span class="who1"><span class="av">${avatar(n, t.project)}</span>${esc(shownName(n))}${n !== ME && isPaused(t.project, n) ? ' <span class="xchip pause">paused</span>' : ''}</span>`).join('') : '<span class="muted">Nobody</span>'}<button class="lnk" data-asgopen="${esc(t.id)}" aria-expanded="${S.assignOpen === t.id}">${S.assignOpen === t.id ? 'Close' : 'Change'}</button></dd>
+        ${userSet(t) || (workerOf(t) && t.status === 'in_progress' && !namesOf(t).some((n) => nameK(n) === nameK(workerOf(t)))) ? `<div class="asgnote">${userSet(t) ? 'Set by you. Agents keep this.' : ''}${workerOf(t) && t.status === 'in_progress' && !namesOf(t).some((n) => nameK(n) === nameK(workerOf(t))) ? ` ${esc(workerOf(t))} is working on it.` : ''}</div>` : ''}
         <dt>Tokens</dt><dd title="≈ ${money(costTotal(t))} at API prices${t.usage && t.usage.subTokens ? ', including subtasks' : ''}">${tokTotal(t) ? `${fmtTok(tokTotal(t))} · ${money(costTotal(t))}` : '–'}${t.budget ? ` <span class="xchip ${bp >= 100 ? 'red' : bp >= 80 ? 'amber' : ''}" title="Budget ${fmtTok(t.budget)} tokens">${bp} % of ${fmtTok(t.budget)}</span>` : ''}</dd>
         ${t.tests ? `<dt>Tests</dt><dd title="${esc(t.tests.cmd)}"><span class="tmark ${t.tests.ok ? 'ok' : 'bad'}">${t.tests.ok ? '✓ passed' : '✗ failed'}</span><span class="muted">${t.tests.summary ? esc(t.tests.summary) + ' · ' : ''}${esc(time(Date.parse(t.tests.at)))}</span></dd>` : ''}
         ${(t.dependsOn || []).length ? `<dt>Waits for</dt><dd>${t.dependsOn.map((id) => { const d = taskById(id); return `<button class="chip" data-sel="${esc(id)}" data-dep="${esc(id)}" title="${esc(d ? d.title : id)}">${d && d.status === 'done' ? '✓ ' : ''}${esc(id)}</button>`; }).join(' ')}</dd>` : ''}
         ${worked >= 60000 ? `<dt>Worked</dt><dd>${hm(worked)}</dd>` : ''}
         ${(t.reworks || []).length ? `<dt>Rework</dt><dd><span class="rework">↺ ${t.reworks.length} round${t.reworks.length > 1 ? 's' : ''}</span></dd>` : ''}
         <dt>Created</dt><dd title="${esc(t.createdAt)}">${esc(when(t.createdAt))}</dd>
+        ${t.planned ? `<dt>Plan</dt><dd><button class="lnk" data-planq="${esc(t.planned)}" style="padding:0">Waits for your approval (${esc(t.planned)})</button></dd>` : ''}
+        ${conflictsOf(t).length ? `<dt>File conflict</dt><dd style="flex-direction:column;align-items:flex-start;white-space:normal">${conflictsOf(t).map((c) => `<span><code>${esc(c.path)}</code> also on <button class="chip" data-sel="${esc(c.with)}">${esc(c.with)}</button>${c.by ? ' ' + esc(c.by) : ''}</span>`).join('')}</dd>` : ''}
+        ${t.committed ? `<dt>Committed</dt><dd title="${esc(t.committed.hash)}"><code>${esc(String(t.committed.hash).slice(0, 7))}</code> ${esc(when(t.committed.at))}</dd>` : ''}
+        ${t.release ? `<dt>Release</dt><dd>${esc(t.release)}</dd>` : ''}
       </dl></div>
+      ${S.assignOpen === t.id ? assignPickerHtml(t) : ''}
       ${stopped ? `<div class="box sec stopbox"><h4>Where it stopped</h4>${t.note ? `<div>${esc(t.note)}</div>` : ''}${unchecked.length ? `<div class="muted">Open checklist items: ${unchecked.join(', ')}</div>` : ''}${(t.files || []).length ? `<div class="muted">Last files: ${(t.files || []).slice(-5).reverse().map((f) => esc(f.path.split('/').pop())).join(', ')}</div>` : ''}${openFindings(t).length ? `<div class="muted">Open findings: ${openFindings(t).map((f) => esc(f.id)).join(', ')}</div>` : ''}</div>` : ''}
       ${tst ? `<button class="box" data-dtab="tests" style="text-align:left;width:100%;color:inherit"><div class="sec"><h4>User tests${tst.round > 1 ? ` · round ${tst.round}` : ''}<span class="sp"></span>${tst.q.status === 'open' ? '<span class="wchip">waits for you</span>' : ''}</h4><div class="score"><span><b>${tst.passed}</b> of ${tst.total} passed${tst.open ? ` · ${tst.open} open` : ''}</span><span class="sbar"><i style="width:${tst.passed / tst.total * 100}%;background:var(--done)"></i><i style="width:${tst.open / tst.total * 100}%;background:var(--doing)"></i></span></div></div></button>` : ''}
       ${(t.files || []).length ? `<div class="box sec"><h4>Changes<span class="chip">${(t.files || []).length} file${(t.files || []).length > 1 ? 's' : ''}</span><span class="sp"></span>${since ? `<span class="seg"><button class="${S.filesSince ? '' : 'on'}" data-fsince="0">All</button><button class="${S.filesSince ? 'on' : ''}" data-fsince="1" title="Changed since the last review">Since review ${since.size}</button></span>` : ''}</h4>
@@ -1734,7 +1935,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     }
     const c = q.answerContext || {}; const passed = c.passed || [];
     const openN = q.dismissed ? 0 : (c.total || all.length) - passed.length;
-    return `<div class="tph">${tabs}<span style="font-size:13px;color:var(--mut)">${q.dismissed ? 'Skipped' : 'Sent'} ${esc(when(q.answeredAt))} · ${q.delivered ? `✓ received by ${esc(q.askedBy || 'the agent')}` : `waiting for ${esc(q.askedBy || 'the agent')} <button class="lnk" data-qreopen="${qid}">Change</button>`}</span>${score(passed.length, openN)}</div>
+    return `<div class="tph">${tabs}<span style="font-size:13px;color:var(--mut)">${q.dismissed ? 'Skipped' : q.answeredBy ? `Tested by ${esc(q.answeredBy)}` : 'Sent'} ${esc(when(q.answeredAt))} · ${q.answeredBy ? `<button class="lnk" data-qreopen="${qid}">Change</button>` : q.delivered ? `✓ received by ${esc(q.askedBy || 'the agent')}` : `waiting for ${esc(q.askedBy || 'the agent')} <button class="lnk" data-qreopen="${qid}">Change</button>`}</span>${score(passed.length, openN)}</div>
       <div>${tpRows(q, (id) => (passed.includes(id) ? 'p' : q.dismissed ? '' : 'o'))}</div>
       ${c.comment ? `<blockquote class="tpq">${esc(c.comment)}</blockquote>` : ''}${attViewHtml(q.project, q.attachments)}`;
   }
@@ -1825,8 +2026,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   /** Which agent files declare an avatar, which names they match, and why one is missing. */
   function avatarsHtml() {
     const rep = (state.avatars || {}).report || [];
-    const names = [...new Set(state.tasks.filter((t) => !t.archived && t.assignee).map((t) => t.assignee))].sort();
-    const missing = names.filter((n) => !avatarUrl(n, (state.tasks.find((t) => t.assignee === n) || {}).project));
+    const names = [...new Set(state.tasks.filter((t) => !t.archived).flatMap((t) => namesOf(t)).filter((n) => n !== ME))].sort();
+    const missing = names.filter((n) => !avatarUrl(n, (state.tasks.find((t) => namesOf(t).includes(n)) || {}).project));
     return `<div class="sh"><h2>Agent avatars</h2><span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
     <div class="sb">
       ${missing.length ? `<div class="box note" style="--pc:var(--doing)"><b>No avatar for:</b> ${missing.map(esc).join(', ')}<div class="muted" style="margin-top:6px">A card's assignee must match an agent's file name, its <code>name:</code>, or a <code>displayName:</code> / <code>aliases:</code> entry in the agent file (case, spaces, - and _ don't matter).</div></div>` : '<div class="muted">Every assignee on the board has an avatar.</div>'}
@@ -1856,7 +2057,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const arch = ts.filter((t) => t.archived).length;
     const qs = (state.questions || []).filter((q) => q.project === p);
     const openQ = qs.filter((q) => q.status === 'open').length;
-    const busy = [...new Set([...ts.filter((t) => !t.archived && t.status === 'in_progress' && t.assignee && t.agentAlive !== false).map((t) => t.assignee), ...(state.waiters || []).filter((w) => w.project === p).map((w) => w.askedBy || 'An agent')])].map((name) => ({ name }));
+    const busy = [...new Set([...ts.filter((t) => !t.archived && t.status === 'in_progress' && workerOf(t) && t.agentAlive !== false).map((t) => workerOf(t)), ...(state.waiters || []).filter((w) => w.project === p).map((w) => w.askedBy || 'An agent')])].map((name) => ({ name }));
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
     return `<div class="sh"><h2>Remove project</h2><span class="sp"></span><button class="x" data-close aria-label="Close">✕</button></div>
     <div class="sb rmp">
@@ -1876,11 +2077,11 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     $('#side').classList.toggle('on', on); $('#scrim').classList.toggle('on', on); $('#side').classList.toggle('small', S.side === 'rmproject');
     applyWin();
     if (!on) { $('#sideIn').innerHTML = ''; renderSide.last = null; return; }
-    const ae = document.activeElement; const nf = ae && (ae.id === 'noteIn' || ae.id === 'noteEd') ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
+    const ae = document.activeElement; const nf = ae && (ae.id === 'noteIn' || ae.id === 'noteEd' || ae.id === 'asgQ') ? { id: ae.id, s: ae.selectionStart, e: ae.selectionEnd } : null;
     const sb = $('#sideIn .sb'); const top = sb ? sb.scrollTop : 0; const prev = renderSide.last;
     const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.qtext;
     const fe = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.ff ? { q: document.activeElement.dataset.ff, name: document.activeElement.dataset.name, pos: document.activeElement.selectionStart } : null;
-    $('#sideIn').innerHTML = { inbox: inboxHtml, detail: detailHtml, usage: usageHtml, archive: archiveHtml, avatars: avatarsHtml, rmproject: rmProjectHtml, decisions: decisionsHtml }[S.side]();
+    $('#sideIn').innerHTML = { inbox: inboxHtml, detail: detailHtml, usage: usageHtml, archive: archiveHtml, avatars: avatarsHtml, rmproject: rmProjectHtml, decisions: decisionsHtml, reports: reportsHtml }[S.side]();
     const key = S.side + ':' + (S.sel || '') + ':' + (S.side === 'detail' ? S.dtab : S.ifilter);
     if (prev === key && $('#sideIn .sb')) $('#sideIn .sb').scrollTop = top;
     renderSide.last = key;
@@ -1890,7 +2091,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   }
   function openSide(which, sel, tab) {
     closePops();
-    if (which === 'detail') { S.diff = null; S.msgOpen = false; S.specOpen = false; S.filesSince = false; }
+    if (which === 'detail') { S.diff = null; S.msgOpen = false; S.specOpen = false; S.filesSince = false; S.assignOpen = null; S.assignQ = ''; S.assignNames = null; }
     if (which === 'detail') { S.sel = sel; S.editing = false; S.preview = false; S.draft = null; S.confirmDelete = null; S.dtab = tab || 'ov'; }
     S.side = which;
     render();
@@ -2026,7 +2227,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       const t = taskById(ds.save); if (!t) return;
       const desc = $('#dD') ? $('#dD').value : (S.draft ?? t.description ?? '');
       const status = $('#dS').value;
-      const args = { id: t.id, title: $('#dT').value, description: desc, assignee: $('#dW').value,
+      const args = { id: t.id, title: $('#dT').value, description: desc,
         spec: $('#dSp').value.trim(), dependsOn: $('#dDep').value.split(/[\s,;]+/).filter(Boolean), budget: Math.round((Number($('#dB').value) || 0) * 1000) };
       if (status !== t.status) args.status = status;
       if (status === 'done' && t.status !== 'done') celebrate = t.id;
@@ -2189,6 +2390,8 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const t = e.target;
     if (t.id === 'noteIn') { S.noteDraft = t.value; return; }
     if (t.id === 'noteEd') { S.noteEditText = t.value; return; }
+    if (t.id === 'relVer') { S.relVer = t.value; return; }
+    if (t.id === 'asgQ') { S.assignQ = t.value; const pos = t.selectionStart; renderSide(); const n = $('#asgQ'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } return; }
     if (t.id === 'decQ') { S.decQ = t.value; const pos = t.selectionStart; renderSide(); const n = $('#decQ'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } return; }
     if (t.dataset.qtext) { qDrafts[t.dataset.qtext] = t.value; const b = $('#sideIn').querySelector(`[data-qsendfor="${CSS.escape(t.dataset.qtext)}"]`); if (b) b.disabled = !t.value.trim(); }
     else if (t.dataset.ff) { const d = draftFor(qById(t.dataset.ff)); d.values[t.dataset.name] = t.type === 'checkbox' ? t.checked : t.value; }
@@ -2197,6 +2400,9 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
   });
   $('#sideIn').addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset.relsel) { if (t.checked) S.relSel.add(t.dataset.relsel); else S.relSel.delete(t.dataset.relsel); renderSide(); return; }
+    if (t.dataset.popt) { op('setProjectOption', { project: S.project, key: t.dataset.popt, value: t.checked }).then(() => toast(`${t.dataset.popt === 'approvePlans' ? 'Approve plans first' : 'Gate before Review'} ${t.checked ? 'on' : 'off'}`, 'ok', 2000)).catch((err) => { t.checked = !t.checked; alertError(err); }); return; }
+    if (t.dataset.asg != null && S.assignOpen) { toggleAssign(S.assignOpen, t.dataset.asg, t.checked); return; }
     if (t.id === 'decCard') { S.decCard = t.value; renderSide(); return; }
     if (t.id === 'noteProj') { S.noteProject = t.value; S.noteTo = ''; renderSide(); return; }
     if (t.id === 'noteTo') { S.noteTo = t.value; return; }
@@ -2207,6 +2413,13 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     else if (t.dataset.ff) { const d = draftFor(qById(t.dataset.ff)); d.values[t.dataset.name] = t.type === 'checkbox' ? t.checked : t.value; }
   });
   $('#sideIn').addEventListener('keydown', (e) => {
+    if (S.assignOpen && e.key === 'Escape' && e.target.closest('.asg')) { e.preventDefault(); e.stopPropagation(); const id = S.assignOpen; closeAssign(); const b = $('#sideIn').querySelector(`[data-asgopen="${CSS.escape(id)}"]`); if (b) b.focus(); return; }
+    if (e.target.id === 'asgQ' && e.key === 'Enter') {
+      e.preventDefault(); const add = $('#sideIn').querySelector('[data-asgadd]');
+      if (add) { toggleAssign(S.assignOpen, add.dataset.asgadd, true); S.assignQ = ''; return; }
+      const first = $('#sideIn').querySelector('.asg [data-asg]'); if (first && S.assignQ.trim()) { first.checked = !first.checked; toggleAssign(S.assignOpen, first.dataset.asg, first.checked); S.assignQ = ''; }
+      return;
+    }
     if (e.target.id === 'msgIn' && e.key === 'Enter') { e.preventDefault(); sendMsg(); return; }
     if (e.target.id === 'noteIn' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendNote(); return; }
     if (e.target.id === 'noteEd' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveNote(S.noteEdit); return; }
@@ -2214,6 +2427,27 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       e.preventDefault(); const q = qById(e.target.dataset.qtext);
       if (q && STRUCTURED_KINDS.includes(q.kind)) submitStructured(q, e.target.value); else sendAnswer(e.target.dataset.qtext, 'answer', e.target.value);
     }
+  });
+  $('#sideIn').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-rtab],[data-tlday],[data-relall],[data-relmake],[data-relshow],[data-relcopy],[data-relwrite],[data-reldel],[data-planq]');
+    if (r) {
+      const d = r.dataset;
+      if (d.rtab) { S.rtab = d.rtab; renderSide(); return; }
+      if (d.tlday != null) { const cur = new Date((S.tlDay || dayKey(new Date())) + 'T12:00'); S.tlDay = d.tlday === '0' ? null : dayKey(new Date(cur.getTime() + Number(d.tlday) * 86400000)); renderSide(); return; }
+      if (d.relall != null) { const ids = state.tasks.filter((t) => t.project === S.project && t.status === 'done' && !t.release).map((t) => t.id); const all = ids.every((id) => S.relSel.has(id)); S.relSel = new Set(all ? [] : ids); renderSide(); return; }
+      if (d.relmake != null) { const v = ($('#relVer') || {}).value || ''; op('addRelease', { project: S.project, version: v.trim(), ids: [...S.relSel] }).then((x) => { S.relSel = new Set(); S.relVer = ''; S.relOpen = x.id; releaseDraft(x.id).then(() => renderSide()); toast(`Release ${x.version} created`, 'ok', 2500); }).catch(alertError); return; }
+      if (d.relshow) { delete relCache[d.relshow]; S.relOpen = S.relOpen === d.relshow ? null : d.relshow; renderSide(); if (S.relOpen) releaseDraft(d.relshow).then(() => renderSide()).catch(alertError); return; }
+      if (d.relcopy) { delete relCache[d.relcopy]; releaseDraft(d.relcopy).then((m) => copyText(m.replace(/^<!--.*-->\n/, ''))).then(() => toast('Release draft copied', 'ok', 2000)).catch(alertError); return; }
+      if (d.relwrite) { op('writeRelease', { id: d.relwrite }).then((x) => toast(`Written to ${x.file}`, 'ok', 4000)).catch(alertError); return; }
+      if (d.reldel) { if (S.relDel !== d.reldel) { S.relDel = d.reldel; renderSide(); return; } S.relDel = null; op('removeRelease', { id: d.reldel }).catch(alertError); return; }
+      if (d.planq) { const q = (state.questions || []).find((x) => x.id === d.planq); S.ifilter = 'all'; S.inboxMode = 'focus'; store.set('inboxMode', 'focus'); openSide('inbox'); S.focusIdx = Math.max(0, focusList().indexOf(q)); renderSide(); return; }
+    }
+    const b = e.target.closest('[data-asgopen],[data-asgadd],[data-asgclear],[data-asgdone]'); if (!b) return;
+    const ds = b.dataset;
+    if (ds.asgopen != null) { if (S.assignOpen === ds.asgopen) { closeAssign(); return; } S.assignOpen = ds.asgopen; S.assignQ = ''; S.assignNames = null; renderSide(); setTimeout(() => $('#asgQ') && $('#asgQ').focus(), 20); return; }
+    if (ds.asgadd != null) { toggleAssign(S.assignOpen, ds.asgadd, true); S.assignQ = ''; setTimeout(() => $('#asgQ') && $('#asgQ').focus(), 20); return; }
+    if (ds.asgclear != null) { saveAssign(S.assignOpen, []); return; }
+    if (ds.asgdone != null) closeAssign();
   });
   $('#sideIn').addEventListener('mousemove', (e) => {
     const col = e.target.closest && e.target.closest('#days > div'); const tip = $('#tip');
@@ -2231,10 +2465,16 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const c = e.target.closest && e.target.closest('.card');
     if (c && !e.target.closest('button,input')) { openSide('detail', c.dataset.id); S.editing = true; renderSide(); setTimeout(() => $('#dT') && $('#dT').focus(), 20); }
   });
+  $('#board').addEventListener('change', (e) => {
+    if (e.target.id === 'addTpl') { S.addTpl = e.target.value === '' ? null : Number(e.target.value); S.tplAgents = null; S.focusAdd = true; renderBoard(); return; }
+    if (e.target.dataset.tplag != null && S.tplAgents) S.tplAgents.list[Number(e.target.dataset.tplag)] = e.target.value;
+  });
+  $('#board').addEventListener('click', (e) => { if (e.target.closest('#tplGo')) createFromTemplate(); });
   $('#board').addEventListener('keydown', (e) => {
     if (e.target.id === 'addIn') {
       if (e.key === 'Escape') { S.adding = false; renderBoard(); return; }
       if (e.key !== 'Enter') return;
+      if (S.addTpl != null) { e.preventDefault(); createFromTemplate(); return; }
       const title = e.target.value.trim(); if (!title || S.project === '__all') return;
       e.target.value = '';
       op('add', { project: S.project, title, source: 'ui' }).catch(alertError);
@@ -2281,6 +2521,11 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       ['Write a note to the project', 'W', () => openNotes()],
       ['Open usage', 'U', () => openSide('usage')],
       ['Open the archive', '', () => openSide('archive')],
+      ['Reports: timeline, insights, release', 'R', () => openSide('reports')],
+      ...(state.projects[S.project] ? [
+        [`${state.projects[S.project].approvePlans ? 'Stop asking' : 'Ask me'} to approve plans in ${state.projects[S.project].name}`, 'rule', () => op('setProjectOption', { project: S.project, key: 'approvePlans', value: !state.projects[S.project].approvePlans }).catch(alertError)],
+        [`Turn the gate before Review ${state.projects[S.project].reviewGate === false ? 'on' : 'off'} in ${state.projects[S.project].name}`, 'rule', () => op('setProjectOption', { project: S.project, key: 'reviewGate', value: state.projects[S.project].reviewGate === false }).catch(alertError)],
+      ] : []),
       ['Decisions', 'log', () => openDecisions(decProjectDefault())],
       ['Copy day summary', 'markdown', () => copyDaySummary()],
       ['Notification settings', '', () => { $('#notifyPop').classList.add('open'); placePop($('#notifyPop'), $('#bellBtn'), true); }],
@@ -2329,6 +2574,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       if (k === '/') { e.preventDefault(); $('#search').focus(); return; }
       if (k === 'n') { e.preventDefault(); S.adding = true; S.focusAdd = true; S.lane = 'todo'; renderBoard(); return; }
       if (k === 'p') { e.preventDefault(); openProjPop(); return; }
+      if (k === 'r' && S.side !== 'inbox') { e.preventDefault(); openSide('reports'); return; }
       if (k === 'd') { S.dock = !S.dock; store.set('dock', S.dock ? '1' : '0'); renderBoard(); return; }
     }
     if (k === 'i') { openSide('inbox'); return; }
@@ -2391,14 +2637,16 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const blocked = state.tasks.filter((t) => t.status === 'blocked' && !t.archived);
     const stopped = state.tasks.filter((t) => t.status === 'in_progress' && t.agentAlive === false && !t.archived);
     const inReview = state.tasks.filter((t) => t.status === 'review' && !t.archived);
-    const now = { q: new Set(qs.map((q) => q.id)), w: new Set(waiters.map((w) => w.id)), b: new Set(blocked.map((t) => t.id)), s: new Set(stopped.map((t) => t.id)), r: new Set(inReview.map((t) => t.id)) };
+    const confl = state.tasks.filter((t) => !t.archived && conflictsOf(t).length);
+    const now = { q: new Set(qs.map((q) => q.id)), w: new Set(waiters.map((w) => w.id)), b: new Set(blocked.map((t) => t.id)), s: new Set(stopped.map((t) => t.id)), r: new Set(inReview.map((t) => t.id)), c: new Set(confl.map((t) => t.id)) };
     if (seen) {
       const newQ = qs.filter((q) => !seen.q.has(q.id));
       if (newQ.length) notify('question', newQ.length === 1 ? `${newQ[0].askedBy || 'An agent'} asks` : `${newQ.length} new questions`, newQ.length === 1 ? newQ[0].question : newQ.map((q) => '• ' + q.question).join('\n').slice(0, 300), () => openSide('inbox'));
       for (const w of waiters.filter((x) => !seen.w.has(x.id))) notify('waiting', `${w.askedBy || 'An agent'} is waiting for your answer`, 'Answering lets it continue right away.', () => openSide('inbox'));
       for (const t of inReview.filter((x) => !seen.r.has(x.id))) notify('review', `${t.id} ready for review`, t.title + (t.note ? ` — ${t.note}` : ''), () => openSide('detail', t.id));
       for (const t of blocked.filter((x) => !seen.b.has(x.id))) notify('blocked', `${t.id} blocked`, t.title + (t.note ? ` — ${t.note}` : ''), () => openSide('detail', t.id));
-      for (const t of stopped.filter((x) => !seen.s.has(x.id))) notify('stopped', `${t.assignee || 'The agent'} stopped`, `${t.id} ${t.title} is still in progress`, () => openSide('detail', t.id));
+      for (const t of confl.filter((x) => !(seen.c || new Set()).has(x.id))) { const c = conflictsOf(t)[0]; notify('blocked', `File conflict on ${t.id}`, `${c.path} is also changed on ${c.with}${c.by ? ' by ' + c.by : ''}`, () => openSide('detail', t.id)); }
+      for (const t of stopped.filter((x) => !seen.s.has(x.id))) notify('stopped', `${workerOf(t) || 'The agent'} stopped`, `${t.id} ${t.title} is still in progress`, () => openSide('detail', t.id));
     }
     seen = now;
   }

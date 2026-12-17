@@ -38,6 +38,10 @@ by project (the git root of the session).
    - subagents: give each one a short human name ("Bob", "Alice", "Mia") and use it as assignee.
      Pass the card id in the subagent prompt and tell it to call `board_start` / `board_finish`
      for that id itself (subagents can use the same tools).
+   - the user may assign cards on the board (shown as `— Anna, Bob` or `— the user`). Give such a
+     card to the agent it names, and leave cards of "the user" alone; the board keeps their choice.
+   - "Plan waits for the user's approval": call `board_wait` and start nothing of it before the answer.
+   - "Not moved to Review: …": fix what it names (tick met items with `check` in the same call), then retry.
 6. **Review** — if a review follows (a review agent, the user, a second pass), move the card to
    Review when it is implemented: `board_update` `status: "review"`. Whoever reviews:
    - no findings → `board_finish`
@@ -57,6 +61,10 @@ by project (the git root of the session).
      `TEST PLAN: 5 of 7 passed — OPEN: 1.3 …; 2.2 … — comment: …`. All passed → `board_finish`.
      Open points → `status: "in_progress"` with the open points as `note`, fix them, then Review
      again with a new test plan covering what changed.
+   - **the user tells you in the chat to test it yourself** (or to answer a question for them):
+     `board_answers` `ids: ["Q-7"]` lists the numbered checks; run them, then record the result with
+     `board_answers` `close: [{id, passed: ["1.1", …] or "all", comment}]` and your name as `by`
+     (a question: `{id, answer}`). Open points become findings; continue as with the user's result.
 7. **Finish** — `board_finish` as soon as a card is really done (`next: true` starts the next card of
    the project and returns it) (code written, verified and, if
    there is a review, accepted), with a one-line `note` on the result. Keep the board honest: one
