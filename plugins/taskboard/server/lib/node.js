@@ -19,6 +19,7 @@ const { UsageTracker } = require('./usage');
 const { fetchPlanLimits } = require('./planlimits');
 const { AvatarIndex } = require('./avatars');
 const sessions = require('./sessions');
+const { ChatHub } = require('./chat');
 const { execFile } = require('child_process');
 const API_POLL_MS = Number(process.env.TASKBOARD_LIMITS_POLL_MS || 150000);
 const GIT_SYNC_MS = Number(process.env.TASKBOARD_GIT_SYNC_MS || 20000);
@@ -37,6 +38,11 @@ function newer(a, b) {
 }
 const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
 const ALLOWED_ORIGINS = new Set([`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`]);
+// 1.23: chat ops only the board page may call (our own Origin required, so no local script can answer a permission prompt)
+const BROWSER_OPS = new Set(['chatWatch', 'chatSend', 'chatRelease', 'chatPermit']);
+// 1.23: chat ops the hooks call
+const HOOK_OPS = new Set(['presenceEvent', 'chatHold', 'permAsk', 'permPoll']);
+const PRESENCE_MS = 2000;
 
 function log(...a) { process.stderr.write(`[taskboard ${process.pid}] ${a.join(' ')}\n`); }
 
@@ -167,6 +173,10 @@ class BoardNode {
     scanLocal();
     this.avatarTimer = setInterval(scanLocal, 15000);
     this.avatarTimer.unref();
+    this.chat = new ChatHub(this);
+    this.chat.setPresenceMarker(this.clients.size > 0);
+    this.presenceTimer = setInterval(() => { if (this.clients.size) this.tickPresence(); }, PRESENCE_MS);
+    this.presenceTimer.unref();
     this.gitTimer = setInterval(() => { this.syncGit(); try { this.checkCommitted(); } catch (e) { log('commit check failed', e.message); } }, GIT_SYNC_MS);
     this.gitTimer.unref();
     if (process.env.TASKBOARD_USAGE !== '0') {
@@ -248,6 +258,33 @@ class BoardNode {
   broadcast() {
     const payload = `event: state\ndata: ${JSON.stringify(this.publicState())}\n\n`;
     for (const res of this.clients) res.write(payload);
+  }
+
+  /** 1.23: agent presence goes out on its own event (it changes more often than the board). */
+  tickPresence(force) {
+    if (!this.chat) return;
+    let changed = false;
+    try { changed = this.chat.refresh(); } catch (e) { log('presence failed', e.message); }
+    if (!changed && !force) return;
+    const payload = `event: presence\ndata: ${this.chat.sig || '[]'}\n\n`;
+    for (const res of this.clients) res.write(payload);
+  }
+
+  /** 1.23: chat and presence operations (runtime only, never in board.json). */
+  chatOp(op, args) {
+    const a = args || {};
+    if (!this.chat) throw new Error('The chat runs on the board leader only');
+    let r;
+    if (op === 'presenceEvent') r = { ok: this.chat.event(a) };
+    else if (op === 'chatHold') r = this.chat.holdPoll(a);
+    else if (op === 'permAsk') r = this.chat.permAsk(a);
+    else if (op === 'permPoll') r = this.chat.permPoll(a);
+    else if (op === 'chatWatch') r = this.chat.watchOp(a);
+    else if (op === 'chatSend') r = this.chat.send(a);
+    else if (op === 'chatRelease') r = this.chat.release(a);
+    else if (op === 'chatPermit') r = this.chat.permit(a);
+    if (op !== 'permPoll' && !(op === 'chatHold' && r && r.go === 'wait' && !a.first)) setImmediate(() => this.tickPresence());
+    return r;
   }
 
   /**
@@ -387,6 +424,9 @@ class BoardNode {
 
   applyLocal(op, args) {
     if (op === 'usage') return this.usageSummary || { hasData: false, pending: true };
+    if (BROWSER_OPS.has(op) || HOOK_OPS.has(op)) return this.chatOp(op, args);
+    // 1.23: Stop / UserPromptSubmit already call takeAnswers; they bring their presence event along
+    if (op === 'takeAnswers' && args && args.presence) { try { if (this.chat && this.chat.event(args.presence)) setImmediate(() => this.tickPresence()); } catch {} args = { ...args }; delete args.presence; }
     if (op === 'takeAnswers' || op === 'pendingFor') args = { ...args, deadPids: this.deadAskerPids(), livePids: this.livePids() };
     if (op === 'pauseState') args = { ...args, livePids: this.livePids() };
     if (op === 'writeDecisions') return this.writeDecisions(args);
@@ -648,6 +688,10 @@ class BoardNode {
     if (req.method === 'GET' && url.pathname === '/api/usage') return this.json(res, 200, this.usageSummary || { hasData: false, pending: true });
     if (req.method === 'GET' && url.pathname === '/api/spec') return this.json(res, 200, this.readSpec(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()]));
     if (req.method === 'GET' && url.pathname === '/api/diff') return this.json(res, 200, await this.readDiff(this.state.tasks[String(url.searchParams.get('task') || '').toUpperCase()], url.searchParams.get('file')));
+    if (req.method === 'GET' && url.pathname === '/api/chat') {
+      if (!this.chat) return this.json(res, 503, { error: 'not the leader' });
+      try { return this.json(res, 200, this.chat.read(url.searchParams.get('session'), url.searchParams.get('after'))); } catch (e) { return this.json(res, 400, { error: e.message }); }
+    }
     if (req.method === 'GET' && url.pathname === '/api/file') return this.serveFile(res, url.searchParams.get('project'), url.searchParams.get('rel'));
     if (req.method === 'POST' && url.pathname === '/api/upload') {
       // only the board page uploads: header and our own Origin are both required
@@ -664,8 +708,9 @@ class BoardNode {
       res.write(`retry: 1000\nevent: state\ndata: ${JSON.stringify(this.publicState())}\n\n`);
       if (this.usageSummary) res.write(`event: usage\ndata: ${JSON.stringify(this.usageSummary)}\n\n`);
       this.clients.add(res);
+      if (this.chat) { this.chat.setPresenceMarker(true); try { this.chat.refresh(); } catch {} res.write(`event: presence\ndata: ${this.chat.sig || '[]'}\n\n`); }
       const ping = setInterval(() => res.write(': ping\n\n'), 20000);
-      req.on('close', () => { clearInterval(ping); this.clients.delete(res); });
+      req.on('close', () => { clearInterval(ping); this.clients.delete(res); if (!this.clients.size && this.chat) this.chat.setPresenceMarker(false); });
       return undefined;
     }
     if (req.method === 'POST' && url.pathname === '/api/handover') {
@@ -683,6 +728,7 @@ class BoardNode {
       const body = await readBody(req);
       try {
         const { op, args } = JSON.parse(body || '{}');
+        if (BROWSER_OPS.has(op) && !ALLOWED_ORIGINS.has(req.headers.origin || '')) return this.json(res, 403, { error: 'only the board page may do this' });
         return this.json(res, 200, { result: this.applyLocal(op, args) });
       } catch (e) {
         return this.json(res, 400, { error: e.message });
@@ -702,7 +748,8 @@ class BoardNode {
     if (this.role !== 'leader') return;
     log(`handing the board over to v${byVersion}`);
     try { this.saveNow(); } catch (e) { log('save before handover failed', e.message); }
-    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null; clearInterval(this.avatarTimer); clearInterval(this.gitTimer);
+    clearInterval(this.usageTimer); clearInterval(this.apiTimer); this.apiTimer = null; clearInterval(this.avatarTimer); clearInterval(this.gitTimer); clearInterval(this.presenceTimer);
+    if (this.chat) { this.chat.stop(); this.chat = null; }
     for (const c of this.clients) { try { c.end(); } catch { /* ignore */ } }
     this.clients.clear();
     try { this.server.close(); if (this.server.closeAllConnections) this.server.closeAllConnections(); } catch { /* ignore */ }
@@ -718,6 +765,8 @@ class BoardNode {
     clearInterval(this.usageTimer);
     clearInterval(this.apiTimer);
     clearInterval(this.gitTimer);
+    clearInterval(this.presenceTimer);
+    if (this.chat) this.chat.stop();
     if (this.role === 'leader') {
       try { this.saveNow(); } catch (e) { log('final save failed', e.message); }
       for (const c of this.clients) { try { c.end(); } catch { /* ignore */ } }

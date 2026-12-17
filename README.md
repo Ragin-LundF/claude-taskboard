@@ -38,6 +38,9 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
   finish automatically.
 - **Who is working on what**: the agents' avatars in the header show who works, who waits for you
   and whose session has stopped; click them for details, or click an agent to see only their cards.
+- **Agent pets and live chat**: each running session shows as a small animated pet that tells you
+  when the agent works, needs you or finished. Click it to follow the conversation live, write to
+  the agent and answer its permission prompts from the browser.
 - **Assign cards yourself**: give a card to one or more agents, or to yourself. Agents keep your
   choice, take the cards you gave them first and leave yours alone.
 - **Let an agent test for you**: tell an agent in the chat to run a test plan or answer a question
@@ -70,7 +73,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
   card has been in its column, and tells you what happened while you were away. You can message,
   pause and continue an agent, and set token budgets, all from the browser.
 - **Notifications**: a desktop notification (and an optional sound) when an agent asks, waits for
-  you, blocks a card or stops in the middle of a card.
+  you, needs your permission, finishes its turn, blocks a card or stops in the middle of a card.
 - **Tokens per card**: every card shows how many tokens were spent on it; parents include their
   subtasks.
 - **Light on tokens**: everything the board shows is worked out locally. The agent tools add about
@@ -148,6 +151,7 @@ then restart your sessions. Newer sessions take the board over from older ones a
 | Answer many questions at once | **Accept all recommendations** at the top of the inbox (click twice) |
 | Attach a screenshot or log | Drop it on the question, paste it into the comment field, or click **Attach** (up to 5 files, 10 MB each); the agent gets the file paths with your answer |
 | Tell the project something that is not a task | Inbox → **Notes** (`W` on the board): an agent picks the note up when it finishes its current step |
+| Watch an agent and write to it | Click its pet at the bottom right, **Chat** in the agents popover, or `C`. See [Agent pets and live chat](#agent-pets-and-live-chat) |
 | Keep the inbox open while testing | Dock it left or right with the buttons in its header, drag it by the header, resize it by its edges |
 | Put a question aside | **For later** on a question (`L` one by one) moves it to the inbox's **Later** tab: it no longer counts in the inbox number or turns the button red, and the agent is told once not to wait for it. **Back to inbox** moves it back; you can also answer it right in the *Later* tab |
 | Get notified | 🔔 in the header: pick what you want to hear about (questions, waiting agents, blocked cards, stopped agents, sound) |
@@ -290,6 +294,42 @@ spaces, `-` and `_` are ignored. The board picks up changes within about 20 seco
 This works entirely inside the board: agents don't send or read anything for it, so it costs
 **no tokens**. Only `.svg` files named in an agent definition are served (by an id, never by path),
 and SVG scripts never run.
+
+### Agent pets and live chat
+
+Every Claude Code session that runs in a project on the board shows as a small pet in the bottom
+right corner, made from the agent's avatar (initials when it has none). The pet tells you what the
+agent does without looking at its terminal:
+
+| Pet | Meaning |
+|---|---|
+| Bobs, with a turning ring | Working. Hover to see its last step, like "Edit board.js". |
+| Hops, amber ring and "!" | Needs you: a permission prompt or a question in the terminal. |
+| Calm amber ring, "Your turn" | Finished its turn and waits for your reply in the chat window. |
+| Green ring and a check | Just finished its turn. |
+| Dimmed | Idle for a few minutes. |
+
+Click a pet to open its **chat window**. You can also use **Chat** in the agents popover in the
+header, **Open chat** in a card's details, the command palette, or `C`. The window shows the
+conversation live: your prompts on the right, the agent's replies on the left, and its tool calls
+grouped into one line ("3 steps: Read … · Bash Run tests"). Move it by its header, resize it by
+its edges, or dock it left or right so the board stays usable. It reads Claude Code's own session
+log on your machine and uses no tokens.
+
+**Writing to the agent.** A plugin can't type into a running terminal, so your message takes the
+next way in. The line above the text field always says which one:
+
+- **While the agent works**, your message arrives after its next step.
+- **When it finishes a turn while the chat window is open**, the session waits for your reply in
+  the window (up to 5 minutes; the terminal waits too). Your reply becomes its next instruction.
+  Close the window or click **Release** to end the wait at once.
+- **When it already waits at its prompt** (it finished while the window was closed), nothing from
+  the board gets in. Type in the terminal; your message arrives together with that prompt. Keep
+  the window open next time and it waits for you.
+
+**Permission prompts.** Turn on **Answer permission prompts here** in the chat window. While the
+window is open, a permission prompt waits up to 60 seconds for **Allow once** or **Deny** on the
+board, then shows in the terminal as usual. The board never adds permanent permission rules.
 
 ## Staying on track
 
@@ -492,7 +532,9 @@ Claude session 3 ─ MCP server (stdio) ─┘
   with the last session.
 - A session with a newer plugin version takes the board over from an older one automatically.
 - Hooks keep the board current: they mirror agents' internal task lists, deliver your answers to
-  the session that asked, and remind agents to push their questions.
+  the session that asked, and remind agents to push their questions. While a board page is open,
+  they also tell the board when an agent needs permission, finishes a turn or ends (for the pets
+  and the chat window). With no board page open, these hooks stop after a single file check.
 - Everything is stored in `~/.claude/taskboard/board.json`.
 
 ## Commands and agent tools
@@ -538,6 +580,7 @@ the same values.
 | `TASKBOARD_AGENT_NAME` | `Claude <session>` | Assignee name for mirrored cards |
 | `TASKBOARD_LINGER_MIN` | `30` | Keep the board open this long after the last session ends while nobody uses it (`0` = stop immediately) |
 | `TASKBOARD_LINGER_MAX_MIN` | `240` | Upper limit for keeping the board open after the last session |
+| `TASKBOARD_CHAT_HOLD_SEC` | `300` | How long an agent waits for your reply in an open chat window after it finished a turn (30–600) |
 
 ## Troubleshooting
 
@@ -575,6 +618,10 @@ usually means the version-mismatch case above.
   up to 10 MB a file, only images (checked by their content), PDF and plain UTF-8 text; SVG and
   HTML are refused. Files are served back with `nosniff` and a sandbox policy, so they can't run
   scripts.
+- Agent chat: the board reads the session logs of Claude Code sessions that run in a project on
+  the board, and no others; the browser never names a file. Sending a message, Release, and
+  Allow once / Deny need the board page itself (custom header and our own `Origin`), so neither
+  another website nor a local script can answer a permission prompt.
 - The status-line setup backs up `~/.claude/settings.json` before changing it.
 
 ## Project layout
@@ -592,13 +639,16 @@ plugins/taskboard/
   server/lib/attachments.js          files attached to answers and notes (checks, storage)
   server/lib/avatars.js              agent avatars from agent definitions
   server/lib/sessions.js             Claude process ↔ session (agent stopped, tokens per card)
+  server/lib/chat.js                 agent pets and live chat: presence, session log reading, replies
+  server/lib/agents/                 agent adapters (claude.js: session logs and hook input)
   server/keeper.js                   keeps the board open for a while after the last session
   catalog/taskboard-catalog-v1.json  the A2UI component catalog (JSON Schema)
   ui/index.html                      the board (single file, no build step)
   skills/taskboard/SKILL.md          how agents use the board
   commands/                          /kanban, /kanban-questions, /taskboard-limits
   hooks/                             task mirroring, answer delivery, question reminders,
-                                     changed files and test results (trace.js)
+                                     changed files and test results (trace.js), agent presence
+                                     and permission answers (presence.js)
   scripts/                           status-line bridge and its setup
 CHANGELOG.md                         what changed in each version
 docs/screenshots/                    images for this README

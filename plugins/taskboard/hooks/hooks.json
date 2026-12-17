@@ -48,7 +48,7 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/answers.js\"",
-            "timeout": 5
+            "timeout": 620
           }
         ]
       }
@@ -70,6 +70,39 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${TASKBOARD_HOME:-$HOME/.claude/taskboard}/.presence-on\"; [ -e \"$f\" ] || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/presence.js\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${TASKBOARD_HOME:-$HOME/.claude/taskboard}/.permit-on\"; [ -e \"$f\" ] || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/presence.js\"",
+            "timeout": 75
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${TASKBOARD_HOME:-$HOME/.claude/taskboard}/.presence-on\"; [ -e \"$f\" ] || exit 0; node \"${CLAUDE_PLUGIN_ROOT}/hooks/presence.js\"",
             "timeout": 5
           }
         ]

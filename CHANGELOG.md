@@ -2,6 +2,33 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.23.0
+
+- **Agent pets.** Every running Claude Code session in a project on the board shows as a small
+  animated pet in the bottom right corner, made from the agent's own avatar. It bobs while the
+  agent works, hops with a "!" when it needs your permission or input, shows a check when it
+  finished its turn, and dozes when it has been idle for a while. Hover for what it does right now
+  ("Bash Run tests"). Collapse the pets to a dot with the arrow.
+- **Live chat window.** Click a pet (or **Chat** in the agents popover, **Open chat** in a card's
+  details, the command palette, or the `C` key) to see the session's conversation live: your
+  prompts, the agent's replies, and its tool calls as one line each. The window works like the
+  Inbox: move it, resize it, dock it left or right. Inbox and chat can be open at the same time.
+  It reads Claude Code's local session log, so it uses no tokens.
+- **Write to the agent.** What happens to your message depends on what the agent does, and the
+  window says so: while it works, it arrives after its next step. When it finishes a turn while
+  the chat window is open, it waits up to 5 minutes for your reply there and continues with it
+  (close the window or click **Release** to let it go). When it already waits at its prompt,
+  nothing from the board gets in: your message arrives with your next prompt in the terminal.
+- **Answer permission prompts from the board.** Turn on "Answer permission prompts here" in the
+  chat window. While it is open, a permission prompt waits up to 60 seconds for **Allow once** or
+  **Deny** there, then shows in the terminal as usual. Off by default, never permanent rules.
+- Notifications when an agent needs you or finishes its turn (bell settings "waits for you" and
+  "stopped"), and the tab title counts agents that need you.
+- Session reading and hooks sit behind a small agent adapter (Claude Code today), so other agent
+  types can be added later without changing the board.
+- No new agent tools and no skill change: the tool list stays the same size. The new hooks only
+  run while a board page is open, and the permission hook only while you switched it on.
+
 ## 1.22.0
 
 - **Readable questions.** The skill now tells agents to format everything they post to the board:

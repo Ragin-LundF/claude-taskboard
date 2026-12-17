@@ -265,4 +265,4 @@ function readRange(file, start, end) {
   } finally { fs.closeSync(fd); }
 }
 
-module.exports = { UsageTracker };
+module.exports = { UsageTracker, transcriptRoots };

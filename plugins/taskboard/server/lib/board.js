@@ -399,6 +399,8 @@ function agentPids(state, project, name) {
 /** Is a message / pause for this agent meant for the calling session (process ids of the caller)? */
 function reachesCaller(state, m, a) {
   const pids = new Set((a.pids || []).map(Number).filter(Boolean));
+  // 1.23: chat messages go to one session (by session id, else its Claude process)
+  if (m.session) return !!((a.session && String(a.session) === m.session) || (m.pid && pids.has(Number(m.pid))));
   const live = a.livePids ? new Set(a.livePids.map(Number)) : null;
   const sameProject = a.project && m.project === a.project;
   if (a.agentType && m.to && String(a.agentType).toLowerCase() !== String(m.to).toLowerCase()) return false;
@@ -411,7 +413,7 @@ function reachesCaller(state, m, a) {
 function pushMessage(state, m) {
   state.messages = Array.isArray(state.messages) ? state.messages : [];
   state.nextMid = state.nextMid || 1;
-  const msg = { id: `M-${state.nextMid++}`, kind: m.kind || 'message', project: m.project, to: str(m.to, 80) || null, taskId: m.taskId || null, ...(m.qid ? { qid: m.qid } : {}), text: str(m.text, 500).trim(), at: now(), delivered: false, deliveredAt: null };
+  const msg = { id: `M-${state.nextMid++}`, kind: m.kind || 'message', project: m.project, to: str(m.to, 80) || null, taskId: m.taskId || null, ...(m.qid ? { qid: m.qid } : {}), text: str(m.text, m.kind === 'chat' ? 4000 : 500).trim(), ...(m.session ? { session: str(m.session, 80), pid: Number(m.pid) || null } : {}), at: now(), delivered: false, deliveredAt: null };
   state.messages.push(msg);
   // keep all undelivered, and the latest 100 delivered
   const done = state.messages.filter((x) => x.delivered);
@@ -445,6 +447,7 @@ function notesFor(state, a) {
 function messageText(m) {
   if (m.kind === 'pause') return m.text;
   if (m.kind === 'budget' || m.kind === 'later' || m.kind === 'conflict') return m.text;
+  if (m.kind === 'chat') return `The user wrote to you in the taskboard chat: ${m.text}`;
   return `Message from the user${m.to ? ` to ${m.to}` : ''}${m.taskId ? ` (${m.taskId})` : ''}: ${m.text}`;
 }
 /** 1.21: a release as Markdown: changelog draft (card titles and results) and test plan draft (the cards' test plan checks). */
@@ -1474,10 +1477,11 @@ const ops = {
   /** The user sends a short message to an agent; it arrives with the agent's next step. */
   sendMessage(state, a) {
     if (!state.projects[a.project]) throw new Error('Project not found on the board');
-    const text = str(a.text, 500).trim();
+    const chat = a.kind === 'chat' && a.session;
+    const text = str(a.text, chat ? 4000 : 500).trim();
     if (!text) throw new Error('message text is required');
     const taskId = a.taskId ? resolveId(state, a.taskId) : null;
-    return pushMessage(state, { kind: 'message', project: a.project, to: a.to, taskId, text });
+    return pushMessage(state, { kind: chat ? 'chat' : 'message', project: a.project, to: a.to, taskId, text, ...(chat ? { session: a.session, pid: a.pid } : {}) });
   },
 
   /** Pause an agent: it finishes its current step and waits in board_wait until resumed. */
