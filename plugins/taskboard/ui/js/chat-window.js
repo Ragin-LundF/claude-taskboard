@@ -3,7 +3,7 @@
  */
 import { store, $ } from './core.js';
 import { WIN_M, WIN_MIN_W, WIN_MIN_H, winOn, win, winRect, narrow, WIN_ICONS } from './inbox-window.js';
-import { CH } from './pets.js';
+import { CH, placePets } from './pets.js';
 import { renderChat } from './chat-render.js';
 
 export let cw = (() => { try { return { mode: 'free', dw: 440, ...JSON.parse(store.get('chatWin', '{}')) }; } catch { return { mode: 'free', dw: 440 }; } })();
@@ -40,7 +40,7 @@ export function chatLayout() {
   } else el.style.left = el.style.top = el.style.width = el.style.height = '';
   app.style.paddingLeft = padL ? padL + 'px' : ''; app.style.paddingRight = padR ? padR + 'px' : '';
   app.classList.toggle('docked', !!(padL || padR));
-  $('#pets').style.right = `${padR + 12}px`;
+  placePets(padR);
 }
 
 export function setCw(mode) { cw.mode = mode; saveCw(); const el = $('#chatw'); el.classList.add('anim'); setTimeout(() => el.classList.remove('anim'), 200); chatLayout(); renderChat(); }

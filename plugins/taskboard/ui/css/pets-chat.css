@@ -1,6 +1,11 @@
 /* 1.23: agent pets (presence) */
 .pets{position:fixed;right:12px;bottom:70px;z-index:40;display:flex;align-items:flex-end;gap:6px;padding:6px 8px;border-radius:14px;transition:right .15s,opacity .2s}
 .pets[hidden]{display:none}
+.pets{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.pets.drag{cursor:grabbing;transition:none;box-shadow:0 12px 34px rgba(0,0,0,.55)}
+.pets.drag .bub{opacity:0!important}
+.pets.below .pet .bub{bottom:auto;top:46px}
+.pets.lefty .pet .bub{right:auto;left:-4px}
 .pets.min{padding:4px}
 .pet{position:relative;border:0;background:none;padding:0;width:38px;height:42px;display:flex;align-items:flex-end;justify-content:center;cursor:pointer;border-radius:10px}
 .pet:focus-visible{outline:2px solid var(--act);outline-offset:2px}

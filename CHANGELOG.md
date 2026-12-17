@@ -2,6 +2,13 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.23.1
+
+- **Move the agent pets.** Drag the pets anywhere, so they don't cover buttons. The board
+  remembers the place and keeps them inside the window when it gets smaller. A click on a pet
+  still opens the chat; double-click the free space between the pets to put them back in the
+  bottom right corner.
+
 ## 1.23.0
 
 - **Agent pets.** Every running Claude Code session in a project on the board shows as a small

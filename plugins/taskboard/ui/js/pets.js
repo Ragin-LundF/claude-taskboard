@@ -45,6 +45,7 @@ export function renderPets() {
   const box = $('#pets'); const list = petList();
   box.hidden = !list.length;
   if (!list.length) return;
+  requestAnimationFrame(() => placePets());
   const min = store.get('petsMin', '0') === '1';
   box.classList.toggle('min', min);
   if (min) {
@@ -80,4 +81,55 @@ export function renderTitle() {
   const need = presence.filter((p) => p.state === 'waiting').length;
   const n = allOpen + need;
   document.title = (n ? `(${n}) ` : '') + 'Taskboard';
+}
+
+// Where the pets sit: dragged by the user (distance from the right and bottom edge, kept in
+// localStorage), else bottom right. Docked windows on the right push the default place aside.
+let padRight = 0;
+const PETS_M = 4;
+
+function petsPos() { try { const p = JSON.parse(store.get('petsPos', 'null')); return p && Number.isFinite(p.r) && Number.isFinite(p.b) ? p : null; } catch { return null; } }
+
+export function placePets(padR) {
+  if (padR != null) padRight = padR;
+  const box = $('#pets'); const pos = petsPos();
+  if (!pos) { box.style.right = `${padRight + 12}px`; box.style.bottom = ''; box.classList.remove('below', 'lefty'); return; }
+  const w = box.offsetWidth; const h = box.offsetHeight;
+  const r = Math.max(PETS_M, Math.min(pos.r, innerWidth - w - PETS_M));
+  const b = Math.max(PETS_M, Math.min(pos.b, innerHeight - h - PETS_M));
+  box.style.right = `${r}px`; box.style.bottom = `${b}px`;
+  // speech bubbles open away from the edges
+  box.classList.toggle('below', innerHeight - b - h < 90);
+  box.classList.toggle('lefty', innerWidth - r - w < 230);
+}
+
+/** Wires this part of the page: drag the pets anywhere (a click still opens the chat). */
+export function setup() {
+  const box = $('#pets'); let moved = false;
+  box.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const rc = box.getBoundingClientRect();
+    const d = { id: e.pointerId, x: e.clientX, y: e.clientY, r: innerWidth - rc.right, b: innerHeight - rc.bottom };
+    moved = false;
+    const move = (ev) => {
+      if (ev.pointerId !== d.id) return;
+      const dx = ev.clientX - d.x; const dy = ev.clientY - d.y;
+      if (!moved) { if (Math.abs(dx) + Math.abs(dy) < 5) return; moved = true; box.classList.add('drag'); }
+      store.set('petsPos', JSON.stringify({ r: Math.round(d.r - dx), b: Math.round(d.b - dy) }));
+      placePets();
+    };
+    const up = (ev) => {
+      if (ev.pointerId !== d.id) return;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      box.classList.remove('drag');
+      // keep the place as shown (inside the window), not where the pointer went
+      if (moved) { const r2 = box.getBoundingClientRect(); store.set('petsPos', JSON.stringify({ r: Math.round(innerWidth - r2.right), b: Math.round(innerHeight - r2.bottom) })); }
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  // a drag is not a click: swallow the click that ends it
+  box.addEventListener('click', (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  // double-click on the free space between pets puts them back in the corner
+  box.addEventListener('dblclick', (e) => { if (e.target === box) { store.set('petsPos', 'null'); placePets(); } });
+  addEventListener('resize', () => placePets());
 }

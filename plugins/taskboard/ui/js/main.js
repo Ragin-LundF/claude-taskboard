@@ -13,6 +13,7 @@ import { setup as notify } from './notify.js';
 import { setup as chatWindow } from './chat-window.js';
 import { setup as chatPoll } from './chat-poll.js';
 import { setup as chatRender } from './chat-render.js';
+import { setup as pets } from './pets.js';
 import { setup as live } from './live.js';
 
 messages();
@@ -26,4 +27,5 @@ notify();
 chatWindow();
 chatPoll();
 chatRender();
+pets();
 live();

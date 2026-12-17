@@ -16,7 +16,7 @@ const { createCaller } = require('./mcp/caller');
 const { createShutdown } = require('./mcp/lifecycle');
 const { refreshStatuslineBridge, openBrowser } = require('./mcp/system');
 
-const VERSION = '1.23.0';
+const VERSION = '1.23.1';
 const project = detectProject(process.env.CLAUDE_PROJECT_DIR || process.cwd());
 const node = new BoardNode();
 refreshStatuslineBridge();

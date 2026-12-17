@@ -2,7 +2,7 @@
  * Constants, local storage, DOM helpers and the board data the page shows.
  */
 
-export const UI_VERSION = '1.23.0';
+export const UI_VERSION = '1.23.1';
 
 export const COLUMNS = [
   { status: 'todo', label: 'To do', c: '--todo' },
