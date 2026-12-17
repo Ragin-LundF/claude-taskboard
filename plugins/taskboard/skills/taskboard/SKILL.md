@@ -11,6 +11,13 @@ answered in the browser. It is served by the `taskboard` MCP server at http://lo
 while Claude Code sessions run. Every session on the machine shares the same board; tasks are grouped
 by project (the git root of the session).
 
+## Write for reading
+
+Everything you post to the board (descriptions, questions, details, recommendations, options, test
+plans, notes) is shown as Markdown. Never send one long paragraph: lead with the point in **bold**,
+then short lines or `-` bullets, a blank line between parts, `code` for names and paths. Keep a
+question to what the user needs to decide.
+
 ## Workflow
 
 1. **Open** — call `board_open` once. Give the user the URL the first time (pass `launchBrowser: true`

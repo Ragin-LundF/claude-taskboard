@@ -307,6 +307,7 @@ board and the hooks on your machine; agents spend tokens only where a line says 
 | **Waits for**: cards can depend on other cards; hover the chip to see the card | card chip | 0 |
 | **Time in column**: the card footer shows how long it has been in its column, amber when long (Review 2 h, Blocked 1 h, In progress 6 h without an update) | card footer | 0 |
 | **Blocking questions** come first and turn the inbox button red | inbox | 0 |
+| **Readable questions**: agents write what they post in short lines and bullets with the point in bold; details, recommendations, options and test plans are shown as Markdown | inbox, card | 0 (a few lines in the skill) |
 | **Cards that need you**: blocked, agent stopped, long in review, over budget | inbox, section *Cards* | 0 |
 | **Decisions**: all answered questions of a project, searchable; *Copy as Markdown* or *Write DECISIONS.md* (only on click, never over a file the board did not write) | inbox → *All decisions*, ⌘K, Activity tab | 0 |
 | **While you were away**: after 15 minutes or more away, a strip lists what finished, went to review, was sent back, blocked or stopped | under the header | 0 |

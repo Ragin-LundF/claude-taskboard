@@ -2,6 +2,14 @@
 
 All notable changes to the Taskboard plugin. Board files stay compatible across versions.
 
+## 1.22.0
+
+- **Readable questions.** The skill now tells agents to format everything they post to the board:
+  the point in bold first, then short lines or bullets instead of one long paragraph.
+- Recommendations in questions are shown as Markdown too (lists, bold, code, line breaks), like the
+  details and card descriptions already were. Line breaks in option descriptions and test plan hints
+  are kept. Same safe renderer: text is escaped first.
+
 ## 1.21.0
 
 - **Assign cards yourself.** In a card's details, **Assigned to → Change** opens a picker with you,

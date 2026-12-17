@@ -346,6 +346,7 @@ button.chip:hover{color:var(--ink);background:var(--hi)}
 .q.compact h3{font-size:14px}
 .rec{border-radius:10px;padding:8px 10px;background:color-mix(in srgb,var(--act) 10%,transparent);border:1px solid color-mix(in srgb,var(--act) 30%,transparent);font-size:13.5px}
 .rec b{color:#a9c8ff;font-weight:600;margin-right:6px}
+.rec.md>p:first-of-type{display:inline}.rec.md>p,.rec.md>ul,.rec.md>ol{margin:4px 0 0}
 .opts{display:grid;gap:8px}
 .opts.inline{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .opt{--oc:var(--todo);display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-left:3px solid var(--oc);background:var(--panel);border-radius:10px;padding:9px 12px;position:relative}
@@ -716,7 +717,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
 <script>
 (() => {
   'use strict';
-  const UI_VERSION = '1.21.0';
+  const UI_VERSION = '1.22.0';
   const COLUMNS = [
     { status: 'todo', label: 'To do', c: '--todo' },
     { status: 'in_progress', label: 'In progress', c: '--doing' },
@@ -1499,7 +1500,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
         const on = st === 'p' || st === 'ep' ? 'p' : st === 'o' || st === 'eo' ? 'o' : '';
         const ctl = edit ? `<span class="pf"><button class="p${on === 'p' ? ' on' : ''}" data-tpset="${qid}" data-id="${id}" data-v="p">Pass</button><button class="o${on === 'o' ? ' on' : ''}" data-tpset="${qid}" data-id="${id}" data-v="o">Open</button></span>`
           : on ? `<span class="pf"><span class="${on}">${on === 'p' ? 'Passed' : 'Open'}</span></span>` : '<span></span>';
-        return `<div class="ti${on === 'p' ? ' pass' : on === 'o' ? ' open' : ''}"><span class="tn">${id}</span><span>${mdi(it.label)}${it.hint ? `<small>${mdi(it.hint)}</small>` : ''}</span>${ctl}</div>`;
+        return `<div class="ti${on === 'p' ? ' pass' : on === 'o' ? ' open' : ''}"><span class="tn">${id}</span><span>${mdi(it.label)}${it.hint ? `<small>${mdi(it.hint).replace(/\n/g, '<br>')}</small>` : ''}</span>${ctl}</div>`;
       }).join('')}</div>`;
     }).join('');
   }
@@ -1510,7 +1511,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       case 'MultiChoice': {
         const lim = sp.min || sp.max ? `<div class="hint">Choose ${sp.min ? `at least ${sp.min}` : ''}${sp.min && sp.max ? ' and ' : ''}${sp.max ? `at most ${sp.max}` : ''}</div>` : '';
         return `<div class="opts${(sp.options || []).some((o) => o.description) ? '' : ' inline'}">${(sp.options || []).map((o, i) => `<button class="opt t-neutral${inp.selected.includes(o.label) ? ' sel' : ''}" data-mc="${qid}" data-i="${i}">
-          <b><span class="tick"></span>${esc(o.label)}</b>${o.description ? `<small>${esc(o.description)}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>${lim}`;
+          <b><span class="tick"></span>${esc(o.label)}</b>${o.description ? `<small>${mdi(o.description).replace(/\n/g, '<br>')}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>${lim}`;
       }
       case 'Checklist':
         return `<div class="checks">${(sp.items || []).map((it, i) => `<label><input type="checkbox" data-cl="${qid}" data-i="${i}" ${inp.checked.includes(it.label) ? 'checked' : ''}> ${esc(it.label)}</label>`).join('')}</div>`;
@@ -1547,7 +1548,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
     const meta = `<div class="meta">${q.blocking && q.status === 'open' ? '<span class="xchip red" title="The agent cannot continue without this answer">blocks work</span>' : ''}${q.askedBy ? `<span class="av">${avatar(q.askedBy, q.project)}</span>${esc(q.askedBy)}` : ''}<span class="chip">${esc(q.id)}</span>${q.externalId ? `<span class="chip" title="Id from the agent's list or file">${esc(q.externalId)}</span>` : ''}
       ${S.project === '__all' && state.projects[q.project] ? `<span class="chip">${esc(state.projects[q.project].name)}</span>` : ''}${task && !opts.inDetail ? `<button class="chip" data-sel="${esc(task.id)}" title="${esc(task.title)}">${esc(task.id)}</button>` : ''}
       ${opts.waiting ? '<span class="wchip" title="The agent is waiting for this answer and continues as soon as you answer">agent waiting</span>' : ''}<span class="when">${esc(q.status === 'open' ? (q.later ? 'for later · parked ' + ago(q.later) : KIND_LABEL[q.kind || 'Decision'] + ' · ' + ago(q.createdAt)) : '')}</span></div>`;
-    const rec = q.recommendation ? `<div class="rec"><b>Recommendation</b>${esc(q.recommendation)}</div>` : '';
+    const rec = q.recommendation ? `<div class="rec md"><b>Recommendation</b>${md(q.recommendation)}</div>` : ''; // 1.21: Markdown like card descriptions
     if (q.status === 'open' && pending[q.id]) {
       const p = pending[q.id];
       return p.error
@@ -1568,7 +1569,7 @@ pre.diff .add{color:#9be9c4;background:rgba(67,211,158,.08);display:inline-block
       if (STRUCTURED_KINDS.includes(kind)) return `${head}${componentHtml(q, keys)}${comment}${attDraftHtml(q.id)}${DROP_NOTE}<div class="row">${attBtn(q.id)}${dismiss}${del}<span class="sp"></span><button class="btn sm pri" data-qsubmit="${esc(q.id)}">${kind === 'TestPlan' ? 'Send test results' : 'Send'}</button></div></div>`;
       const decide = q.recommendation ? `<div class="opts inline"><button class="opt t-accept" data-qdecide="accept" data-q="${esc(q.id)}"><b>${esc(sp.acceptLabel || 'Accept')}</b>${keys ? '<span class="kbd k">A</span>' : ''}</button><button class="opt t-reject" data-qdecide="reject" data-q="${esc(q.id)}"><b>${esc(sp.rejectLabel || 'Reject')}</b>${keys ? '<span class="kbd k">R</span>' : ''}</button></div>` : '';
       const options = (q.options || []).map(optOf);
-      const optHtml = options.length ? `<div class="opts${options.some((o) => o.description) ? '' : ' inline'}">${options.map((o, i) => `<button class="opt t-${esc(o.type || 'neutral')}" data-qopt="${esc(q.id)}" data-i="${i}"><b>${esc(o.label)}</b>${o.description ? `<small>${esc(o.description)}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>` : '';
+      const optHtml = options.length ? `<div class="opts${options.some((o) => o.description) ? '' : ' inline'}">${options.map((o, i) => `<button class="opt t-${esc(o.type || 'neutral')}" data-qopt="${esc(q.id)}" data-i="${i}"><b>${esc(o.label)}</b>${o.description ? `<small>${mdi(o.description).replace(/\n/g, '<br>')}</small>` : ''}${o.recommended ? '<span class="rb">Recommended</span>' : ''}${keys && i < 9 ? `<span class="kbd k">${i + 1}</span>` : ''}</button>`).join('')}</div>` : '';
       return `${head}${rec}${decide}${optHtml}
         <textarea data-qtext="${esc(q.id)}" placeholder="${q.recommendation ? 'Comment for Accept / Reject, or your own answer' : 'Type an answer'} (⌘/Ctrl+Enter sends as answer)">${esc(qDrafts[q.id] || '')}</textarea>${attDraftHtml(q.id)}${DROP_NOTE}
         <div class="row">${attBtn(q.id)}${dismiss}${del}<span class="sp"></span>${kind === 'Confirm' ? `<button class="btn sm" data-qsend="${esc(q.id)}" data-qsendfor="${esc(q.id)}" ${(qDrafts[q.id] || '').trim() || (qAtt[q.id] || []).length ? '' : 'disabled'} title="Accept / Reject send the text as a comment; this sends it as your own answer">Send as my answer</button>` : `<button class="btn sm pri" data-qsend="${esc(q.id)}">Send answer</button>`}</div></div>`;
